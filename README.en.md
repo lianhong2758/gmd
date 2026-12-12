@@ -1,0 +1,123 @@
+# gmd · Markdown → PNG / SVG
+
+[简体中文](README.md) | **English**
+
+gmd is a pure Go library and command-line tool for rendering Markdown with Chinese text, images, GFM tables, syntax highlighting, and LaTeX math. **Lay out a document once and export both PNG and SVG** without a browser or TeX installation.
+
+## Quick start
+
+Use Go 1.24 or later. Run these commands from the repository root:
+
+```powershell
+go run ./cmd
+go run ./cmd -in example/report.md -width 850 -theme github -out output/report.png
+go run ./cmd -in example/report.md -width 850 -theme example/ocean.json -out output/report.svg
+```
+
+The first command renders the [embedded sample](example/sample.md) to `output/markdown.png`. The other two render the [waveform example](example/report.md), which includes a local image, a table, highlighted Python code, and a matrix. The CLI creates output directories as needed. To build a Windows executable, run `go build -o output/gmd.exe ./cmd`.
+
+**Chinese fonts:** Both samples contain Chinese text. On Windows, the CLI looks for Microsoft YaHei and then SimSun. On other platforms, pass `-font` with the path to a font that covers Chinese characters. The Go library defaults to Go Regular and does not search system fonts. Supply the font file bytes through `Options.Font`.
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-in` | Embedded sample | UTF-8 Markdown file. Relative image paths resolve from the input file's directory. |
+| `-out` | `output/markdown.png` | Use `.svg` for vector output, or `.png` or no extension for a bitmap. |
+| `-width` | `1200` | Page width in pixels, including left and right padding. Height is automatic. |
+| `-theme` | `white` | Built-in name or path to a `.json` file. Relative paths resolve from the working directory. |
+| `-font` / `-mono-font` | Automatic / Go Mono | Body and code font files. Supported formats: TTF, OTF, TTC, OTC. |
+| `-font-index` / `-mono-font-index` | `0` / `0` | Zero-based indices of the body and code fonts in their respective collections. |
+
+## Themes and JSON
+
+The three built-in themes are `white` (plain white), `github` (GitHub dark), and `vscode` (VS Code dark). To customize a theme, choose a `Base` and specify only the fields you want to change. This excerpt comes from [example/ocean.json](example/ocean.json):
+
+```json
+{
+  "Base": "github",
+  "Page": {"Background": "#0e2230", "Padding": 40},
+  "Typography": {"Link": "#70ecce"},
+  "Code": {"Highlight": "github-dark"}
+}
+```
+
+- Pass `-theme example/ocean.json` on the command line. In Go, use `gmd.LoadTheme(path)` for a file or `gmd.ParseTheme(data)` for JSON bytes.
+- Settings apply in this order: `Base` (default `white`), legacy flat fields, then grouped fields. JSON key order does not matter. The five [groups](theme/sections.go) are `Page`, `Typography`, `Quote`, `Code`, and `Table`. Unknown fields return an error.
+- Use `#RRGGBB` for colors, pixels for dimensions, and multipliers for line heights and heading sizes. `Code.Highlight` selects a Chroma style or `none` to disable highlighting. `Code.Fill` controls the code block background independently.
+
+## Reuse a layout in Go
+
+After Goldmark parses the Markdown, the [renderer](renderer.go) positions text, images, and formulas in a read-only [Document](document.go). The PNG and SVG backends replay the same drawing instructions.
+
+Save the following as `demo/main.go` and run `go run ./demo` from the repository root. Replace the Windows font path with a local Chinese font if needed. The example writes `output/wave.png` and `output/wave.svg`.
+
+```go
+package main
+
+import (
+    "log"
+    "os"
+
+    "github.com/lianhong2758/gmd"
+)
+
+func check(err error) {
+    if err != nil {
+        log.Fatal(err)
+    }
+}
+
+func main() {
+    src, err := os.ReadFile("example/report.md")
+    check(err)
+    font, err := os.ReadFile(`C:\Windows\Fonts\msyh.ttc`)
+    check(err)
+    theme, err := gmd.LoadTheme("example/ocean.json")
+    check(err)
+    r, err := gmd.New(gmd.Options{
+        Width: 850, Theme: &theme, Font: font,
+        BaseDir: "example", Strict: true,
+    })
+    check(err)
+    doc, err := r.Layout(src)
+    check(err)
+
+    check(os.MkdirAll("output", 0755))
+    png, err := os.Create("output/wave.png")
+    check(err)
+    check(doc.WritePNG(png))
+    check(png.Close())
+    svg, err := os.Create("output/wave.svg")
+    check(err)
+    check(doc.WriteSVG(svg))
+    check(svg.Close())
+}
+```
+
+- **One output:** `r.RenderToFile(src, path)` creates parent directories and writes to a temporary file before replacing the destination. Use `r.Render(src)` for an in-memory bitmap.
+- **Multiple outputs:** `doc.Size()` returns the page dimensions. Each call to `doc.Image()` creates a fresh bitmap. Writing the document again does not reparse Markdown or reload images. The caller closes the files.
+- **Custom canvas:** `doc.Draw(c)` calls `DrawRect`, `DrawText`, or `DrawImage` on a [Canvas](canvas.go) in paint order. The origin is the top left; the Y coordinate of text is its baseline. To draw into an existing `*image.RGBA`, wrap it with `gmd.NewRasterCanvas(dst)` and call `Close()` after drawing to release the caches.
+
+## Rendering behavior and limits
+
+| Content | Behavior |
+| --- | --- |
+| Images | PNG, JPEG, the first frame of a GIF, and WebP. Standalone images are centered. Oversized images scale down proportionally; smaller images keep their original size. |
+| GFM tables | Left, center, and right alignment with wrapping inside cells. No merged cells. |
+| Code | The fence language selects the lexer. The renderer tokenizes the whole block before wrapping lines. Missing or unknown languages fall back to plain monospace text. |
+| Math | Use `$...$` or `\(...\)` inline and `$$...$$`, `\[...\]`, or `math` or `latex` fences for display math. The supported subset includes fractions, roots, scripts, sums, integrals, and matrices. TeX packages and custom macros are not supported. |
+| SVG | Glyphs become reusable paths and bitmaps are embedded as PNGs. Viewers do not need the original fonts, but the text cannot be selected or copied directly. |
+
+**Resource access:** Use the CLI only with trusted documents. It accepts local files, Base64 data, and HTTP(S) images. The library makes no HTTP requests by default, but `BaseDir` does not restrict file access. Provide a restricted `Options.ImageLoader` for untrusted input. The default loaders limit each image to 16 MiB and 24 million pixels. Pages are limited to 16,384 pixels wide, 32,767 pixels high, and 48 million pixels in total.
+
+**Errors:** By default, missing images show their alt text, missing glyphs become question marks, and invalid formulas show their source. Set `Options.Warn` to collect warnings or `Strict: true` to fail layout on these errors.
+
+## Tests and sample images
+
+```powershell
+go test -count=1 ./...
+go vet ./...
+go test -count=1 -run TestRenderBuiltinThemes ./example
+go test -run '^$' -bench . -benchmem .
+```
+
+The `example/` directory contains the test fixtures and [CLI integration tests](example/main_test.go). The third command regenerates just the three theme previews in `output/themes/`. Benchmarks skip Chinese text unless `GMD_BENCH_FONT` points to a suitable font. Only set `GMD_UPDATE_GOLDEN=1` when intentionally updating `TestLayoutGolden`; review the resulting change to the [reference image](example/layout.png).

@@ -1,16 +1,13 @@
-// Package gmd lays out Markdown once and paints it on GG or SVG canvases.
+// Package gmd lays out Markdown once and paints it on raster or SVG canvases.
+//
+// gmd 包只需对 Markdown 排版一次，即可在位图或 SVG 画布上绘制。
 package gmd
 
 import (
 	"bytes"
 	"fmt"
 	"image"
-	"image/png"
-	"io"
 	"math"
-	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
@@ -20,25 +17,46 @@ import (
 	"golang.org/x/image/font"
 )
 
-// Options is copied by New. Font slices must remain immutable. ImageLoader
-// replaces the default file/data loader (use LoadImage for trusted HTTP input).
+// Options configures layout and resource loading. New copies the options,
+// but the font bytes must stay immutable while renderers or documents use them.
+//
+// Options 配置排版和资源加载。New 会复制选项，但渲染器和文档使用的字体字节必须保持只读。
 type Options struct {
-	Width                                    int
-	Theme                                    *Theme
+	Width int
+	Theme *Theme
+	// BaseDir resolves relative image paths; it does not restrict file access.
+	// BaseDir 用于解析相对图片路径，不限制文件访问范围。
 	BaseDir                                  string
 	Font, MonoFont, EmojiFont                []byte
 	FontIndex, MonoFontIndex, EmojiFontIndex int
-	ImageLoader                              func(baseDir, src string) (image.Image, error)
-	Strict                                   bool // fail on missing images, unsupported math or missing glyphs
-	Warn                                     func(error)
+
+	// ImageLoader defaults to local files and Base64 data. Use LoadImage
+	// to enable HTTP(S) only for trusted documents.
+	// 默认加载本地文件和 Base64 数据。仅对可信文档使用 LoadImage 开启 HTTP(S)。
+	ImageLoader func(baseDir, src string) (image.Image, error)
+
+	// Strict turns recoverable errors such as missing images, unsupported
+	// math and missing glyphs into layout failures.
+	// 启用严格模式后，缺图、公式不支持、缺字等可恢复错误会导致排版失败。
+	Strict bool
+	// Warn receives recoverable errors when Strict is false.
+	// 非严格模式下，Warn 接收可恢复的错误。
+	Warn func(error)
 }
 
+// Renderer reuses a theme and parsed fonts across independent layouts.
+//
+// 渲染器在多次独立排版之间复用主题和已解析的字体。
 type Renderer struct {
 	options Options
 	theme   Theme
 	fonts   fontSet
 }
 
+// New validates the options and loads fonts. Zero options select a page width
+// of 1200 pixels and the white theme.
+//
+// 校验选项并加载字体。使用零值选项时，页面宽度为 1200 像素，主题为纯白。
 func New(o Options) (*Renderer, error) {
 	if o.Width == 0 {
 		o.Width = 1200
@@ -47,7 +65,7 @@ func New(o Options) (*Renderer, error) {
 	if o.Theme != nil {
 		t = *o.Theme
 	}
-	if err := t.validate(); err != nil {
+	if err := t.Validate(); err != nil {
 		return nil, err
 	}
 	if o.Width > 16384 || float64(o.Width) < 2*t.Padding+4*t.BaseFontSize {
@@ -64,13 +82,16 @@ func New(o Options) (*Renderer, error) {
 }
 
 // A layout owns all mutable state, including font.Face instances.
+//
+// 每次排版单独管理可变状态，包括 font.Face 实例。
 type layout struct {
 	*Renderer
-	src     []byte
-	faces   map[faceKey]font.Face
-	images  map[string]image.Image
-	err     error
-	missing map[rune]bool
+	src      []byte
+	faces    map[faceKey]font.Face
+	images   map[string]image.Image
+	err      error
+	missing  map[rune]bool
+	measures map[measureKey]metric
 }
 
 func (l *layout) issue(err error) {
@@ -93,24 +114,19 @@ func (l *layout) checkHeight(h float64) {
 	}
 }
 
-// Document is an immutable, fully measured display list; reuse it for both formats.
-type Document struct {
-	width, height int
-	ops           []operation
-}
-
-func (d *Document) Size() image.Point { return image.Pt(d.width, d.height) }
-
 // Layout parses Markdown, resolves resources and computes all positions. No
 // output canvas is allocated until the caller selects a backend.
+//
+// 解析 Markdown、加载资源并计算所有元素的位置。选定绘制后端后才分配输出画布。
 func (r *Renderer) Layout(src []byte) (*Document, error) {
 	src = bytes.TrimPrefix(src, []byte{0xef, 0xbb, 0xbf})
 	src = bytes.ReplaceAll(src, []byte("\r\n"), []byte("\n"))
 	l := &layout{
 		Renderer: r, src: src,
-		faces:   make(map[faceKey]font.Face),
-		images:  make(map[string]image.Image),
-		missing: make(map[rune]bool),
+		faces:    make(map[faceKey]font.Face),
+		images:   make(map[string]image.Image),
+		missing:  make(map[rune]bool),
+		measures: make(map[measureKey]metric),
 	}
 	defer closeFaces(l.faces)
 	md := goldmark.New(goldmark.WithExtensions(extension.GFM), goldmark.WithParserOptions(parser.WithInlineParsers(util.Prioritized(mathParser{}, 150))))
@@ -125,65 +141,6 @@ func (r *Renderer) Layout(src []byte) (*Document, error) {
 	var page box
 	page.rect(0, 0, float64(r.options.Width), h, 0, r.theme.Background)
 	page.place(content, pad, pad)
-	return &Document{r.options.Width, int(h), page.ops}, nil
-}
-
-func (r *Renderer) Render(src []byte) (image.Image, error) {
-	d, err := r.Layout(src)
-	if err != nil {
-		return nil, err
-	}
-	return d.Image(), nil
-}
-
-func (d *Document) WritePNG(w io.Writer) error { return png.Encode(w, d.Image()) }
-
-func (r *Renderer) WritePNG(w io.Writer, src []byte) error {
-	d, err := r.Layout(src)
-	if err != nil {
-		return err
-	}
-	return d.WritePNG(w)
-}
-
-func (r *Renderer) WriteSVG(w io.Writer, src []byte) error {
-	d, err := r.Layout(src)
-	if err != nil {
-		return err
-	}
-	return d.WriteSVG(w)
-}
-
-// RenderToFile chooses SVG by suffix, PNG for .png or no suffix. Render to a
-// temporary file first so errors do not truncate a pre-existing output.
-func (r *Renderer) RenderToFile(src []byte, path string) error {
-	ext := strings.ToLower(filepath.Ext(path))
-	if ext != ".png" && ext != ".svg" && ext != "" {
-		return fmt.Errorf("unsupported output format %q", ext)
-	}
-	d, err := r.Layout(src)
-	if err != nil {
-		return err
-	}
-	dir := filepath.Dir(path)
-	if err = os.MkdirAll(dir, 0755); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(dir, ".gmd-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	if ext == ".svg" {
-		err = d.WriteSVG(f)
-	} else {
-		err = d.WritePNG(f)
-	}
-	if e := f.Close(); err == nil {
-		err = e
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), path)
+	ops := make([]operation, 0, len(page.ops)+page.descendants)
+	return &Document{r.options.Width, int(h), page.flatten(ops, 0, 0, 1)}, nil
 }

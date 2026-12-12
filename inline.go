@@ -1,10 +1,9 @@
 package gmd
 
 import (
-	"regexp"
 	"strings"
-	"unicode/utf8"
 
+	"github.com/lianhong2758/gmd/internal/columns"
 	"github.com/yuin/goldmark/ast"
 	ext "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/util"
@@ -12,10 +11,16 @@ import (
 
 // flow builds a line from baseline-aligned boxes. A tall formula or image
 // changes this line's ascent/descent only. Tables reuse the same line breaker.
+//
+// 按基线对齐行内元素。高公式和图片只影响所在行基线上下的高度，表格单元格复用同一套换行逻辑。
 type flow struct {
 	*layout
 	result                  box
 	line                    []box
+	run                     pendingRun
+	probe                   *columns.Demand
+	spaceStyle              style
+	spaceKey                faceKey
 	used, space, lineHeight float64
 	align                   ext.Alignment
 	pre                     bool
@@ -26,6 +31,12 @@ func (l *layout) newFlow(width, height float64) *flow {
 }
 
 func (p *flow) flush(force bool) {
+	if p.probe != nil {
+		p.space = 0
+		p.used = 0
+		return
+	}
+	p.commit()
 	p.space = 0
 	if !force && len(p.line) == 0 {
 		return
@@ -62,56 +73,41 @@ func (p *flow) finish() box {
 }
 
 func (p *flow) put(b box) {
+	if p.probe != nil {
+		p.demand(b.w)
+		return
+	}
+	p.commit()
 	if b.w > p.result.w+.001 {
 		b.scale(p.result.w / b.w)
 	}
 	if p.used+p.space+b.w > p.result.w+.001 {
 		p.flush(false)
 	}
+	p.consumeSpace()
+	p.line = append(p.line, b)
+	p.used += b.w
+}
+
+func (p *flow) consumeSpace() {
 	if p.space > 0 && p.used > 0 {
 		p.line = append(p.line, box{w: p.space})
 		p.used += p.space
 	}
 	p.space = 0
-	p.line = append(p.line, b)
-	p.used += b.w
 }
 
 func (p *flow) display(b box) {
+	if p.probe != nil {
+		p.used = 0
+		p.demand(b.w)
+		p.used = 0
+		return
+	}
 	p.flush(false)
 	p.result.place(b, (p.result.w-b.w)/2, p.result.h)
 	p.result.h += b.h
 	p.checkHeight(p.result.h)
-}
-
-var pieces = regexp.MustCompile(`[a-zA-Z0-9_]+|\n|.\p{M}*`)
-
-func (p *flow) add(t string, s style) {
-	t = strings.ReplaceAll(t, "\t", "    ")
-	for _, part := range pieces.FindAllString(t, -1) {
-		if p.err != nil {
-			return
-		}
-		if part == "\n" {
-			p.flush(true)
-			continue
-		}
-		if !p.pre && !s.code && part == " " {
-			p.space = p.textBox(" ", s).w
-			continue
-		}
-		b := p.textBox(part, s)
-		if b.w > p.result.w && utf8.RuneCountInString(part) > 1 {
-			for _, r := range part {
-				if p.err != nil {
-					return
-				}
-				p.put(p.textBox(string(r), s))
-			}
-			continue
-		}
-		p.put(b)
-	}
 }
 
 func (p *flow) codeSpan(t string, s style) {
@@ -120,9 +116,21 @@ func (p *flow) codeSpan(t string, s style) {
 	s.ink = p.theme.InlineText
 	s.size *= .91
 	px, py := p.theme.InlineCodePaddingX, p.theme.InlineCodePaddingY
+	if p.probe != nil {
+		if t == "" {
+			p.demand(2 * px)
+		} else if m, ok := p.measure(t, s); ok {
+			p.demand(m.width + 2*px)
+		} else {
+			p.demand(p.textBox(t, s).w + 2*px)
+		}
+		return
+	}
 	content := p.textBox(t, s)
 	px = min(px, max(0, (p.result.w-s.size)/2))
-	if content.w+2*px > p.result.w { // Reflow long code spans inside a single padded box.
+	// Reflow long code spans inside a single padded box.
+	// 过长的行内代码在同一个带内边距的框内折行。
+	if content.w+2*px > p.result.w {
 		sub := p.newFlow(max(s.size, p.result.w-2*px), s.size*1.3)
 		sub.add(t, s)
 		content = sub.finish()
@@ -196,7 +204,7 @@ func (p *flow) inline(parent ast.Node, base style) {
 				p.add("]", s)
 			}
 		case *mathNode:
-			p.math(v.expr, v.display, s)
+			p.math(v, s)
 		default:
 			p.inline(v, s)
 		}

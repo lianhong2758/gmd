@@ -1,105 +1,80 @@
 package gmd
 
 import (
+	"fmt"
 	"image"
-	"math"
 
-	"github.com/FloatTech/gg"
-	"golang.org/x/image/draw"
-	"golang.org/x/image/font"
+	"golang.org/x/image/font/sfnt"
 )
 
-// Coordinates are relative to the top left, except the text y (baseline).
-type operation struct {
-	x, y, w, h, radius float64
-	ink, text          string
-	face               faceKey
-	bold, italic       bool
-	img                image.Image
+// Both backends use the same synthetic font transforms.
+//
+// 两个后端用相同的变换模拟粗体和斜体。
+const (
+	italicShear = -.18
+	boldOffset  = .035
+)
+
+// Canvas receives positioned primitives in paint order, including the page
+// background. Coordinates are pixels from the upper left. Colors are #RRGGBB.
+// Fonts and image data belong to the document and must be treated as read-only.
+//
+// 画布按绘制顺序接收已定位的图元，包括页面背景。坐标以左上角为原点，单位为像素，颜色格式为 #RRGGBB。
+// 字体和图片数据归文档所有，画布只能读取。
+type Canvas interface {
+	DrawRect(Rect) error
+	DrawText(TextRun) error
+	DrawImage(ImageOp) error
 }
 
-type box struct {
-	w, h, base float64
-	ops        []operation
+// Rect is a filled rectangle with an optional corner radius.
+//
+// 填充矩形，可指定圆角半径。
+type Rect struct {
+	X, Y, Width, Height, Radius float64
+	Color                       string
 }
 
-func (b *box) place(child box, x, y float64) {
-	for _, op := range child.ops {
-		op.x += x
-		op.y += y
-		b.ops = append(b.ops, op)
+// TextRun contains a single font and style. Y is the baseline, not the top.
+// Size is in pixels. Advances include kerning, without hinting.
+//
+// 同一字体和样式的文本片段。Y 表示基线而非顶边，字号以像素为单位。
+// 文字前进宽度计入字偶间距，不做字形微调。
+type TextRun struct {
+	X, Y, Size   float64
+	Text, Color  string
+	Font         *sfnt.Font
+	Bold, Italic bool
+}
+
+// ImageOp places the entire source image into the given destination rectangle.
+//
+// 将完整的源图像绘制到指定的目标矩形中。
+type ImageOp struct {
+	X, Y, Width, Height float64
+	Source              image.Image
+}
+
+// Draw replays the document on a canvas of d.Size(), stopping at the first error.
+//
+// 在尺寸为 d.Size() 的画布上重放文档，遇到第一个错误即停止。
+func (d *Document) Draw(c Canvas) error {
+	if c == nil {
+		return fmt.Errorf("gmd: nil canvas")
 	}
-}
-
-func (b *box) rect(x, y, w, h, r float64, c string) {
-	if w > 0 && h > 0 {
-		b.ops = append(b.ops, operation{x: x, y: y, w: w, h: h, radius: min(r, w/2, h/2), ink: c})
-	}
-}
-
-func (b *box) scale(k float64) {
-	b.w *= k
-	b.h *= k
-	b.base *= k
-	for i := range b.ops {
-		o := &b.ops[i]
-		o.x *= k
-		o.y *= k
-		o.w *= k
-		o.h *= k
-		o.face.size *= k
-	}
-}
-
-// Both canvases consume exactly the same positioned primitives.
-type canvas interface{ paint(operation) error }
-
-func (d *Document) draw(c canvas) error {
-	for _, op := range d.ops {
-		if err := c.paint(op); err != nil {
+	for _, o := range d.ops {
+		var err error
+		switch {
+		case o.img != nil:
+			err = c.DrawImage(ImageOp{o.x, o.y, o.w, o.h, o.img})
+		case o.text != "":
+			err = c.DrawText(TextRun{o.x, o.y, o.face.size, o.text, o.ink, o.face.f, o.bold, o.italic})
+		default:
+			err = c.DrawRect(Rect{o.x, o.y, o.w, o.h, o.radius, o.ink})
+		}
+		if err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-type ggCanvas struct {
-	*gg.Context
-	faces map[faceKey]font.Face
-}
-
-func (d *Document) Image() image.Image {
-	c := ggCanvas{gg.NewContext(d.width, d.height), make(map[faceKey]font.Face)}
-	defer closeFaces(c.faces)
-	_ = d.draw(&c) // the in-memory backend has no fallible I/O
-	return c.Context.Image()
-}
-
-func (c *ggCanvas) paint(o operation) error {
-	if o.img != nil {
-		dst := image.Rect(int(math.Round(o.x)), int(math.Round(o.y)), int(math.Round(o.x+o.w)), int(math.Round(o.y+o.h)))
-		draw.CatmullRom.Scale(c.Image().(draw.Image), dst, o.img, o.img.Bounds(), draw.Over, nil)
-		return nil
-	}
-	c.SetHexColor(o.ink)
-	if o.text == "" {
-		if o.radius == 0 {
-			c.DrawRectangle(o.x, o.y, o.w, o.h)
-		} else {
-			c.DrawRoundedRectangle(o.x, o.y, o.w, o.h, o.radius)
-		}
-		c.Fill()
-		return nil
-	}
-	c.SetFontFace(o.face.get(c.faces))
-	if o.italic {
-		c.Push()
-		c.ShearAbout(-.18, 0, o.x, o.y)
-		defer c.Pop()
-	}
-	c.DrawString(o.text, o.x, o.y)
-	if o.bold {
-		c.DrawString(o.text, o.x+o.face.size*.035, o.y)
 	}
 	return nil
 }

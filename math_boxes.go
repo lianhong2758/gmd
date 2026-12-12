@@ -18,6 +18,10 @@ func fraction(top, bottom box, z float64, ink string) box {
 	return b
 }
 
+// Place limits above and below the operator, but ordinary scripts to its
+// right. Both cases preserve the base glyph’s baseline.
+//
+// 上下限分别放在运算符的上方和下方，普通上下标放在右侧。两种布局都以主体的基线对齐。
 func scripts(a, up, down box, z float64, limits bool) box {
 	if limits {
 		gap := .12 * z

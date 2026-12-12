@@ -1,0 +1,25 @@
+{
+  "Base": "github",
+  "Page": {
+    "Background": "#0e2230",
+    "Rule": "#2e5261",
+    "Padding": 40
+  },
+  "Typography": {
+    "Text": "#e3f2f6",
+    "MutedText": "#a5bcca",
+    "Link": "#70ecce",
+    "Math": "#9cf3df",
+    "BaseFontSize": 20,
+    "HeadingScale": [1.8, 1.4, 1.25, 1.15, 1.05, 1]
+  },
+  "Quote": {"Bar": "#70ecce", "Fill": "#183745"},
+  "Code": {
+    "InlineFill": "#183745",
+    "InlineText": "#70ecce",
+    "Fill": "#091a26",
+    "Label": "#70ecce",
+    "Highlight": "github-dark"
+  },
+  "Table": {"Header": "#1d4151", "Border": "#2e5261", "Stripe": "#122c3a"}
+}

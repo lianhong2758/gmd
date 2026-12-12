@@ -106,7 +106,7 @@ func TestWrappingAndLimits(t *testing.T) {
 	if height("") != 96 || height("a b") != height("a\nb") || height("a  \nb") <= height("a b") || height(strings.Repeat("A", 100)) <= height("A") {
 		t.Fatal("height")
 	}
-	for _, s := range []string{strings.Repeat("> ", 30) + "a", strings.Repeat("a  \n", 1400), "a|b|c|d\n---|---|---|---\n1|2|3|4"} {
+	for _, s := range []string{strings.Repeat("> ", 30) + "a", strings.Repeat("a  \n", 1400), strings.Repeat("|a", 10) + "|\n" + strings.Repeat("|---", 10) + "|"} {
 		if _, err := r.Layout([]byte(s)); err == nil {
 			t.Error("expected layout error")
 		}
@@ -120,7 +120,7 @@ func TestWrappingAndLimits(t *testing.T) {
 
 func TestThemes(t *testing.T) {
 	names := ThemeNames()
-	if strings.Join(names, ",") != "white,github,vscode" || len(builtinThemeConfigs) != 3 {
+	if strings.Join(names, ",") != "white,github,vscode" {
 		t.Fatalf("unexpected presets: %v", names)
 	}
 	if document(t, renderer(t, Options{}), "test").ops[0].ink != "#ffffff" {
@@ -136,8 +136,9 @@ func TestThemes(t *testing.T) {
 	if _, err := Preset("ayu"); err == nil {
 		t.Fatal("removed preset still accepted")
 	}
-	sample, err := LoadTheme("examples/ocean.json")
-	if err != nil || sample.Background != "#0e2230" || sample.CodeText != builtinThemeConfigs[ThemeGitHub].CodeText {
+	github, _ := Preset(ThemeGitHub)
+	sample, err := LoadTheme("example/ocean.json")
+	if err != nil || sample.Background != "#0e2230" || sample.CodeText != github.CodeText {
 		t.Fatal("JSON inheritance failed", err)
 	}
 	for _, name := range names {
@@ -190,8 +191,16 @@ func TestHighlight(t *testing.T) {
 	r := renderer(t, Options{Strict: true})
 	for _, lang := range []string{"go", "python", "unrecognized"} {
 		d := document(t, r, "```"+lang+"\nif x > 0:\n    return 2\n```")
+		if lang == "unrecognized" {
+			first := find(t, d, "if x > 0:")
+			second := find(t, d, "    return 2")
+			if first.ink != r.theme.CodeText || second.ink != first.ink || first.x != second.x || first.y >= second.y {
+				t.Fatal("plain code indentation or color")
+			}
+			continue
+		}
 		keyword := find(t, d, "if")
-		if (keyword.ink == r.theme.CodeText) != (lang == "unrecognized") {
+		if keyword.ink == r.theme.CodeText {
 			t.Error(lang, keyword.ink)
 		}
 		if find(t, d, "return").x <= keyword.x {
@@ -256,7 +265,8 @@ func TestImages(t *testing.T) {
 	calls := 0
 	r = renderer(t, Options{ImageLoader: func(_, src string) (image.Image, error) { calls++; return nil, errors.New("not found") }})
 	d := document(t, r, "![fallback](a) ![again](a)")
-	find(t, d, "fallback")
+	find(t, d, "[fallback]")
+	find(t, d, "[again]")
 	if calls != 1 {
 		t.Fatal(calls)
 	}

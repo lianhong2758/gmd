@@ -67,7 +67,9 @@ func localImage(base, src string) (image.Image, error) {
 	return decodeImage(f)
 }
 
-// LoadImage allows local files and HTTP(S). Use only for trusted documents.
+// LoadImage loads local files, Base64 data or HTTP(S) images. Use only for trusted documents.
+//
+// 加载本地文件、Base64 数据或 HTTP(S) 图片，仅用于可信文档。
 func LoadImage(base, src string) (image.Image, error) {
 	if !strings.HasPrefix(src, "https://") && !strings.HasPrefix(src, "http://") {
 		return localImage(base, src)
@@ -85,6 +87,8 @@ func LoadImage(base, src string) (image.Image, error) {
 }
 
 func (l *layout) picture(src string, width float64) (box, bool) {
+	// Cache failures too, so a table width probe and the final layout agree.
+	// 失败结果也要缓存，确保表格列宽估算与最终排版使用相同的加载结果。
 	im, ok := l.images[src]
 	if !ok {
 		var err error

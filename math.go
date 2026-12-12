@@ -14,10 +14,13 @@ import (
 
 // Goldmark sees math as an opaque inline node, so underscores and asterisks
 // inside TeX are not interpreted as Markdown emphasis.
+//
+// 将公式整体交给数学解析器，避免 Goldmark 把 TeX 中的下划线和星号当作强调标记。
 type mathNode struct {
 	ast.BaseInline
-	expr    string
-	display bool
+	expr     string
+	display  bool
+	measured *box // only set by the table width pass / 仅在估算表格列宽时设置
 }
 
 var kindMath = ast.NewNodeKind("Math")
@@ -79,11 +82,41 @@ func (mathParser) Parse(_ ast.Node, r text.Reader, _ parser.Context) ast.Node {
 	return nil
 }
 
-func (p *flow) math(expr string, display bool, s style) {
+func (p *flow) math(n *mathNode, s style) {
 	z := s.size
-	if display {
+	if n.display {
 		z *= 1.24
 	}
+	var b box
+	if n.measured != nil {
+		b = *n.measured
+	} else {
+		b = p.formula(n.expr, n.display, z)
+		if p.probe != nil {
+			measured := b
+			n.measured = &measured
+		}
+	}
+	if b.w <= 0 {
+		if p.err == nil {
+			p.codeSpan(strings.ReplaceAll(n.expr, "\n", " "), s)
+		}
+		return
+	}
+	if b.w > p.result.w {
+		b.scale(p.result.w / b.w)
+	}
+	padded := box{w: b.w, base: b.base + z*.12, h: b.h + z*.24}
+	padded.place(b, 0, z*.12)
+	b = padded
+	if n.display {
+		p.display(b)
+	} else {
+		p.put(b)
+	}
+}
+
+func (p *flow) formula(expr string, display bool, z float64) box {
 	m := texParser{layout: p.layout, input: []rune(strings.TrimSpace(expr)), display: display}
 	if len(m.input) > 4096 {
 		m.bad("expression too long")
@@ -94,28 +127,15 @@ func (p *flow) math(expr string, display bool, s style) {
 			m.bad("empty expression")
 		}
 		p.issue(fmt.Errorf("formula %.80q: %w", expr, m.problem))
-		if p.err == nil {
-			p.codeSpan(strings.ReplaceAll(expr, "\n", " "), s)
-		}
-		return
+		return box{}
 	}
-	if b.w > p.result.w {
-		b.scale(p.result.w / b.w)
-	}
-	b.base += z * .12
-	b.h += z * .24
-	for i := range b.ops {
-		b.ops[i].y += z * .12
-	}
-	if display {
-		p.display(b)
-	} else {
-		p.put(b)
-	}
+	return b
 }
 
 // A small TeX math grammar. Each production returns a box with a baseline;
 // unsupported macros are reported instead of silently dropping content.
+//
+// 只解析 TeX 数学语法的子集。每条语法规则生成带基线的排版盒，遇到不支持的宏会报错而非丢弃内容。
 type texParser struct {
 	*layout
 	input    []rune
@@ -360,6 +380,8 @@ func (m *texParser) symbol(str string, z float64, italic bool) box {
 }
 
 // Use ink bounds for math rather than the large ascender of the full math font.
+//
+// 按字形实际绘制范围计算公式高度，避免数学字体较大的上升高度撑高整行。
 func (m *texParser) glyph(str string, z float64, italic bool) box {
 	a := m.textBox(str, style{size: z, ink: m.theme.Math, formula: true, italic: italic})
 	var up, down float64

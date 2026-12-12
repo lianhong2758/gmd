@@ -1,3 +1,6 @@
+// Package font locates and loads Windows system fonts.
+//
+// font 包负责查找和加载 Windows 系统字体。
 package font
 
 import (
@@ -10,10 +13,10 @@ import (
 
 var windowsFontExtensions = []string{".ttf", ".ttc", ".otf", ".otc"}
 
-// LoadWindowsFont 从 Windows 系统字体目录加载字体文件。
+// LoadWindowsFont searches Windows font directories by file name, with or
+// without an extension. An absolute path bypasses the search.
 //
-// name 支持传入完整文件名，例如 "msyh.ttc"，也支持不带扩展名的名称，
-// 例如 "msyh"。如果传入绝对路径，则直接读取该路径。
+// 按文件名（如 msyh.ttc 或 msyh）搜索 Windows 字体目录。传入绝对路径时直接读取该文件。
 func LoadWindowsFont(name string) ([]byte, error) {
 	path, err := resolveWindowsFontPath(name)
 	if err != nil {
@@ -27,7 +30,9 @@ func LoadWindowsFont(name string) ([]byte, error) {
 	return data, nil
 }
 
-// LoadFirstWindowsFont 依次尝试多个候选名，返回第一个成功加载的系统字体。
+// LoadFirstWindowsFont tries the names in order and returns the first font it can read.
+//
+// 依次尝试各个候选名称，返回第一个成功读取的字体。
 func LoadFirstWindowsFont(names ...string) ([]byte, error) {
 	var lastErr error
 	for _, name := range names {

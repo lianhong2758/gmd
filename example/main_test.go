@@ -1,4 +1,4 @@
-package main
+package example_test
 
 import (
 	"bytes"
@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/internal/cli"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
@@ -30,7 +31,7 @@ func TestCLI(t *testing.T) {
 		if ext == ".SVG" {
 			name = theme
 		}
-		err := run([]string{"-in", input, "-out", output, "-theme", name, "-width", "560", "-font", font, "-font-index", "0", "-mono-font", font, "-mono-font-index", "0"})
+		err := cli.Run([]string{"-in", input, "-out", output, "-theme", name, "-width", "560", "-font", font, "-font-index", "0", "-mono-font", font, "-mono-font-index", "0"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -52,22 +53,52 @@ func TestCLI(t *testing.T) {
 			}
 		}
 	}
-	if run([]string{"-h"}) != flag.ErrHelp {
+	if cli.Run([]string{"-h"}) != flag.ErrHelp {
 		t.Error("help")
 	}
 	for _, args := range [][]string{{"-theme", "missing"}, {"-in", input + ".missing"}, {"-font", font + ".missing"}, {"-out", filepath.Join(dir, "out.invalid")}} {
-		if run(args) == nil {
+		if cli.Run(args) == nil {
 			t.Fatal("accepted", args)
 		}
 	}
 }
 
-// TestRenderBuiltinThemes 使用同一份内置 Markdown，将所有预设的示例图保留在项目的 output/themes 下。
+func TestReport(t *testing.T) {
+	dir, err := filepath.Abs(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Run outside the fixture directory so relative images must resolve from report.md.
+	// 在示例目录外运行，确保相对图片路径按 report.md 所在目录解析。
+	t.Chdir(t.TempDir())
+	err = cli.Run([]string{
+		"-in", filepath.Join(dir, "report.md"),
+		"-theme", filepath.Join(dir, "ocean.json"),
+		"-out", "report.svg",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svg, err := os.ReadFile("report.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(svg, []byte(`fill="#0e2230"`)) {
+		t.Error("missing ocean theme background")
+	}
+	if !bytes.Contains(svg, []byte("data:image/png;base64,")) {
+		t.Error("signal.png was not embedded")
+	}
+}
+
+// TestRenderBuiltinThemes saves a PNG of the same sample for each preset in output/themes.
+//
+// 用同一份内置 Markdown 为每个预设生成 PNG，保存到项目的 output/themes 目录。
 func TestRenderBuiltinThemes(t *testing.T) {
 	for _, name := range gmd.ThemeNames() {
 		t.Run(name, func(t *testing.T) {
 			output := filepath.Join("..", "output", "themes", name+".png")
-			if err := run([]string{"-theme", name, "-out", output}); err != nil {
+			if err := cli.Run([]string{"-theme", name, "-out", output}); err != nil {
 				t.Fatal(err)
 			}
 

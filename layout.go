@@ -8,6 +8,10 @@ import (
 	ext "github.com/yuin/goldmark/extension/ast"
 )
 
+// Lay out child blocks at the available width. Each nested list or quote
+// reserves its own indentation before recursion.
+//
+// 按可用宽度排版子块。递归处理列表和引用前，先扣除当前层的缩进。
 func (l *layout) blocks(parent ast.Node, w float64, depth int) box {
 	out := box{w: w}
 	t := l.theme
@@ -82,7 +86,7 @@ func (l *layout) blocks(parent ast.Node, w float64, depth int) box {
 			}
 			if lang == "math" || lang == "latex" {
 				p := l.newFlow(w, s.size*t.BaseLineHeight)
-				p.math(raw.String(), true, s)
+				p.math(&mathNode{expr: raw.String(), display: true}, s)
 				b = p.finish()
 			} else {
 				b = l.code(raw.String(), lang, w)

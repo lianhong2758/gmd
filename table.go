@@ -3,43 +3,46 @@ package gmd
 import (
 	"fmt"
 
+	"github.com/lianhong2758/gmd/internal/columns"
 	ext "github.com/yuin/goldmark/extension/ast"
 )
 
-// Give each column a readable minimum. Distribute spare width by the longest
-// cell's preferred text width; cap large outliers so prose cannot starve IDs.
+// Probe the same inline nodes used for rendering. No truncation by byte count,
+// duplicate image requests, or second parse of a formula.
+//
+// 用实际绘制时的行内节点估算列宽，不按字节截断文本，不重复请求图片或解析公式。
+func (p *flow) demand(w float64) {
+	if p.used > 0 {
+		p.used += p.space
+	}
+	p.space = 0
+	p.used += w
+	p.probe.Min = max(p.probe.Min, w)
+	p.probe.Preferred = max(p.probe.Preferred, p.used)
+}
+
 func (l *layout) table(n *ext.Table, w float64) box {
 	count := len(n.Alignments)
 	t := l.theme
 	pad := t.CellPadding
 	s := l.body()
 	s.size *= .94
-	minWidth := 2*pad + 2*s.size
-	if count == 0 || w < minWidth*float64(count) {
-		l.fail(fmt.Errorf("table with %d columns needs width >= %.0f (excluding margins)", count, minWidth*float64(count)))
+	if count == 0 || w < s.size*float64(count) {
+		l.fail(fmt.Errorf("table with %d columns needs width >= %.0f (excluding margins)", count, s.size*float64(count)))
 		return box{}
 	}
-	widths := make([]float64, count)
-	var total float64
-	for row := n.FirstChild(); row != nil; row = row.NextSibling() {
+	needs := make([]columns.Demand, count)
+	for row := n.FirstChild(); row != nil && l.err == nil; row = row.NextSibling() {
+		s.bold = row == n.FirstChild()
 		i := 0
 		for cell := row.FirstChild(); cell != nil && i < count; cell = cell.NextSibling() {
-			// Estimate only; final measurement below uses the full inline styles.
-			sample := cell.Text(l.src)
-			if len(sample) > 256 {
-				sample = sample[:256]
-			}
-			widths[i] = max(widths[i], min(18*s.size, l.preferred(string(sample), s)))
+			p := l.newFlow(w, s.size*t.BaseLineHeight)
+			p.probe = &needs[i]
+			p.inline(cell, s)
 			i++
 		}
 	}
-	for i := range widths {
-		widths[i] = max(s.size, widths[i])
-		total += widths[i]
-	}
-	for i := range widths {
-		widths[i] = minWidth + widths[i]/total*(w-minWidth*float64(count))
-	}
+	widths, padX := columns.Fit(needs, w, s.size, pad)
 	out := box{w: w}
 	index := 0
 	for row := n.FirstChild(); row != nil && l.err == nil; row = row.NextSibling() {
@@ -48,7 +51,7 @@ func (l *layout) table(n *ext.Table, w float64) box {
 		height := s.size * t.BaseLineHeight
 		i := 0
 		for cell := row.FirstChild(); cell != nil && i < count; cell = cell.NextSibling() {
-			p := l.newFlow(widths[i]-2*pad, s.size*t.BaseLineHeight)
+			p := l.newFlow(widths[i]-2*padX, s.size*t.BaseLineHeight)
 			p.align = n.Alignments[i]
 			p.inline(cell, s)
 			cells[i] = p.finish()
@@ -65,7 +68,7 @@ func (l *layout) table(n *ext.Table, w float64) box {
 		x := 0.
 		for i, c := range cells {
 			out.rect(x, out.h, 1, h, 0, t.TableBorder)
-			out.place(c, x+pad, out.h+(h-c.h)/2)
+			out.place(c, x+padX, out.h+(h-c.h)/2)
 			x += widths[i]
 		}
 		out.rect(w-1, out.h, 1, h, 0, t.TableBorder)
@@ -75,14 +78,4 @@ func (l *layout) table(n *ext.Table, w float64) box {
 	}
 	out.rect(0, out.h-1, w, 1, 0, t.TableBorder)
 	return out
-}
-
-func (l *layout) preferred(str string, s style) float64 {
-	var width float64
-	for _, r := range str {
-		f := l.fonts.body
-		advance, _ := faceKey{f, s.size}.get(l.faces).GlyphAdvance(r)
-		width += float64(advance) / 64
-	}
-	return width
 }

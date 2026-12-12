@@ -10,6 +10,7 @@ import (
 	"golang.org/x/image/font/gofont/gomono"
 	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 )
 
@@ -60,8 +61,26 @@ func (k faceKey) get(cache map[faceKey]font.Face) font.Face {
 		return f
 	}
 	f, _ := opentype.NewFace(k.f, &opentype.FaceOptions{Size: k.size, DPI: 72, Hinting: font.HintingNone})
-	cache[k] = f
-	return f
+	face := &scaledFace{Face: f, key: k}
+	cache[k] = face
+	return face
+}
+
+// Match SVG's pixel size for kerning. The embedded opentype.Face uses
+// UnitsPerEm instead of the requested ppem for pair adjustments.
+//
+// 字偶间距与 SVG 一样按实际像素字号计算，避免内嵌的 opentype.Face 用字体设计单位代替目标字号。
+type scaledFace struct {
+	font.Face
+	key faceKey
+	buf sfnt.Buffer
+}
+
+func (f *scaledFace) Kern(left, right rune) fixed.Int26_6 {
+	a, _ := f.key.f.GlyphIndex(&f.buf, left)
+	b, _ := f.key.f.GlyphIndex(&f.buf, right)
+	k, _ := f.key.f.Kern(&f.buf, a, b, f.key.ppem(), font.HintingNone)
+	return k
 }
 
 func closeFaces(cache map[faceKey]font.Face) {
@@ -104,6 +123,8 @@ func (l *layout) pick(r rune, s style) (*opentype.Font, rune) {
 
 // textBox shares the baseline across fallback fonts and measures whole runs
 // (not individual bytes), preserving kerning inside words.
+//
+// 回退字体共用同一基线。按连续文本而非单个字节测量，保留单词内部的字偶间距。
 func (l *layout) textBox(text string, s style) box {
 	var b box
 	var active *opentype.Font
@@ -142,11 +163,15 @@ func (l *layout) textBox(text string, s style) box {
 	for i := range b.ops {
 		b.ops[i].y = b.base
 	}
+	b.decorate(s)
+	return b
+}
+
+func (b *box) decorate(s style) {
 	if s.link {
 		b.rect(0, b.base+2, b.w, 1, 0, s.ink)
 	}
 	if s.strike {
 		b.rect(0, b.base-.32*s.size, b.w, max(1, .06*s.size), 0, s.ink)
 	}
-	return b
 }

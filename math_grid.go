@@ -21,6 +21,8 @@ func surround(left, inner, right box) box {
 
 // Parse cells in the same TeX stream: nested groups and matrices own their
 // separators. Each row shares a baseline, each column shares a width.
+//
+// 在同一条 TeX 输入流中解析单元格，由嵌套分组和矩阵各自处理内部分隔符。同一行共用基线，同一列共用宽度。
 func (m *texParser) environment(name string, z float64) box {
 	fences, ok := map[string][2]string{"matrix": {}, "pmatrix": {"(", ")"}, "bmatrix": {"[", "]"}, "vmatrix": {"|", "|"}, "cases": {"{", ""}, "aligned": {}, "align": {}}[name]
 	if !ok {

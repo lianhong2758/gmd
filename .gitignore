@@ -2,6 +2,9 @@
 *.exe
 /output/
 *.md
-!cmd/sample.md
-!examples/*.md
-!examples/signal.png
+!/README.md
+!/README.en.md
+!/.agents/skills/*/SKILL.md
+!/example/*.md
+!/example/signal.png
+!/example/layout.png
