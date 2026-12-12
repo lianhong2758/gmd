@@ -1,3 +1,7 @@
 *.png
 *.exe
+/output/
 *.md
+!cmd/sample.md
+!examples/*.md
+!examples/signal.png

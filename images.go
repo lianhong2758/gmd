@@ -1,97 +1,108 @@
 package gmd
 
 import (
-	"bufio"
+	"bytes"
+	"encoding/base64"
 	"fmt"
 	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
+	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
-
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
 )
 
-func (r *Renderer) loadImage(src string) (image.Image, error) {
-	if strings.TrimSpace(src) == "" {
-		return nil, fmt.Errorf("empty image source")
-	}
+const imageLimit = 16 << 20
 
-	if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") {
-		client := &http.Client{Timeout: 15 * time.Second}
-		resp, err := client.Get(src)
-		if err != nil {
-			return nil, err
-		}
-		defer resp.Body.Close()
-
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("unexpected status: %s", resp.Status)
-		}
-
-		img, _, err := image.Decode(bufio.NewReader(resp.Body))
-		if err != nil {
-			return nil, err
-		}
-		return normalizeImage(img), nil
-	}
-
-	file, err := os.Open(r.resolveImagePath(src))
+func decodeImage(r io.Reader) (image.Image, error) {
+	data, err := io.ReadAll(io.LimitReader(r, imageLimit+1))
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
-
-	img, _, err := image.Decode(bufio.NewReader(file))
+	if len(data) > imageLimit {
+		return nil, fmt.Errorf("image exceeds 16 MiB")
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
-	return normalizeImage(img), nil
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 24_000_000/cfg.Height {
+		return nil, fmt.Errorf("invalid or oversized image dimensions")
+	}
+	im, _, err := image.Decode(bytes.NewReader(data))
+	return im, err
 }
 
-func (r *Renderer) resolveImagePath(src string) string {
-	src = filepath.FromSlash(strings.TrimSpace(src))
-	if filepath.IsAbs(src) || r.baseDir == "" {
-		return filepath.Clean(src)
+func localImage(base, src string) (image.Image, error) {
+	if strings.HasPrefix(src, "data:image/") {
+		head, data, ok := strings.Cut(src, ",")
+		if !ok || !strings.HasSuffix(head, ";base64") {
+			return nil, fmt.Errorf("expected base64 image")
+		}
+		return decodeImage(base64.NewDecoder(base64.StdEncoding, strings.NewReader(data)))
 	}
-	return filepath.Join(r.baseDir, src)
+	if strings.Contains(src, "://") {
+		return nil, fmt.Errorf("network images disabled")
+	}
+	path, err := url.PathUnescape(src)
+	if err != nil {
+		return nil, err
+	}
+	path = filepath.FromSlash(path)
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(base, path)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return decodeImage(f)
 }
 
-func scaleImage(src image.Image, width, height int) image.Image {
-	if width <= 0 || height <= 0 {
-		return src
+// LoadImage allows local files and HTTP(S). Use only for trusted documents.
+func LoadImage(base, src string) (image.Image, error) {
+	if !strings.HasPrefix(src, "https://") && !strings.HasPrefix(src, "http://") {
+		return localImage(base, src)
 	}
-	if src.Bounds().Dx() == width && src.Bounds().Dy() == height {
-		return src
+	client := http.Client{Timeout: 12 * time.Second}
+	resp, err := client.Get(src)
+	if err != nil {
+		return nil, err
 	}
-
-	dst := image.NewRGBA(image.Rect(0, 0, width, height))
-	xdraw.CatmullRom.Scale(dst, dst.Bounds(), src, src.Bounds(), xdraw.Over, nil)
-	return dst
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("image: %s", resp.Status)
+	}
+	return decodeImage(resp.Body)
 }
 
-func normalizeImage(src image.Image) image.Image {
-	bounds := src.Bounds()
-	if bounds.Min.X == 0 && bounds.Min.Y == 0 {
-		return src
+func (l *layout) picture(src string, width float64) (box, bool) {
+	im, ok := l.images[src]
+	if !ok {
+		var err error
+		im, err = l.options.ImageLoader(l.options.BaseDir, src)
+		if err != nil || im == nil || im.Bounds().Empty() {
+			if err == nil {
+				err = fmt.Errorf("empty image")
+			}
+			l.issue(fmt.Errorf("image %.100s: %w", src, err))
+			im = nil
+		}
+		l.images[src] = im
 	}
-
-	dst := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-	xdraw.Draw(dst, dst.Bounds(), src, bounds.Min, xdraw.Src)
-	return dst
-}
-
-func sameSize(a, b float64) bool {
-	const tolerance = 0.5
-	diff := a - b
-	if diff < 0 {
-		diff = -diff
+	if im == nil {
+		return box{}, false
 	}
-	return diff <= tolerance
+	size := im.Bounds().Size()
+	w := min(width, float64(size.X))
+	h := w * float64(size.Y) / float64(size.X)
+	return box{w: w, h: h, base: h, ops: []operation{{w: w, h: h, img: im}}}, true
 }

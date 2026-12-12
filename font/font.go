@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-var windowsFontExtensions = []string{".ttf", ".ttc", ".otf"}
+var windowsFontExtensions = []string{".ttf", ".ttc", ".otf", ".otc"}
 
 // LoadWindowsFont 从 Windows 系统字体目录加载字体文件。
 //

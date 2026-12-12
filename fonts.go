@@ -1,0 +1,152 @@
+package gmd
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/go-fonts/dejavu/dejavumathtexgyre"
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/gofont/gomono"
+	"golang.org/x/image/font/gofont/goregular"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/math/fixed"
+)
+
+type fontSet struct{ body, mono, emoji, formula *opentype.Font }
+
+func loadFont(data []byte, idx int) (*opentype.Font, error) {
+	collection, e := opentype.ParseCollection(data)
+	if e != nil {
+		return nil, e
+	}
+	if idx < 0 || idx >= collection.NumFonts() {
+		return nil, fmt.Errorf("invalid font index %d", idx)
+	}
+	return collection.Font(idx)
+}
+
+func loadFonts(o Options) (fs fontSet, err error) {
+	if len(o.Font) == 0 {
+		o.Font = goregular.TTF
+	}
+	if len(o.MonoFont) == 0 {
+		o.MonoFont = gomono.TTF
+	}
+	if fs.body, err = loadFont(o.Font, o.FontIndex); err != nil {
+		return fs, fmt.Errorf("body: %w", err)
+	}
+	if fs.mono, err = loadFont(o.MonoFont, o.MonoFontIndex); err != nil {
+		return fs, fmt.Errorf("mono: %w", err)
+	}
+	if len(o.EmojiFont) != 0 {
+		if fs.emoji, err = loadFont(o.EmojiFont, o.EmojiFontIndex); err != nil {
+			return fs, fmt.Errorf("emoji: %w", err)
+		}
+	}
+	fs.formula, err = loadFont(dejavumathtexgyre.TTF, 0)
+	return
+}
+
+type faceKey struct {
+	f    *opentype.Font
+	size float64
+}
+
+func (k faceKey) ppem() fixed.Int26_6 { return fixed.Int26_6(math.Round(k.size * 64)) }
+
+func (k faceKey) get(cache map[faceKey]font.Face) font.Face {
+	if f := cache[k]; f != nil {
+		return f
+	}
+	f, _ := opentype.NewFace(k.f, &opentype.FaceOptions{Size: k.size, DPI: 72, Hinting: font.HintingNone})
+	cache[k] = f
+	return f
+}
+
+func closeFaces(cache map[faceKey]font.Face) {
+	for _, f := range cache {
+		f.Close()
+	}
+}
+
+type style struct {
+	size                                            float64
+	ink                                             string
+	bold, italic, mono, code, link, strike, formula bool
+}
+
+func (l *layout) body() style { return style{size: l.theme.BaseFontSize, ink: l.theme.Text} }
+
+func (l *layout) pick(r rune, s style) (*opentype.Font, rune) {
+	fs := l.fonts
+	primary := fs.body
+	if s.mono {
+		primary = fs.mono
+	} else if s.formula {
+		primary = fs.formula
+	} else if r >= 0x1f000 && fs.emoji != nil {
+		primary = fs.emoji
+	}
+	for _, f := range []*opentype.Font{primary, fs.body, fs.emoji, fs.formula} {
+		if f != nil {
+			if id, e := f.GlyphIndex(nil, r); e == nil && id != 0 {
+				return f, r
+			}
+		}
+	}
+	if !l.missing[r] {
+		l.missing[r] = true
+		l.issue(fmt.Errorf("missing glyph %U; specify a font covering the text", r))
+	}
+	return fs.formula, '?'
+}
+
+// textBox shares the baseline across fallback fonts and measures whole runs
+// (not individual bytes), preserving kerning inside words.
+func (l *layout) textBox(text string, s style) box {
+	var b box
+	var active *opentype.Font
+	var run strings.Builder
+	var descent float64
+	flush := func() {
+		if run.Len() == 0 {
+			return
+		}
+		key := faceKey{active, s.size}
+		face := key.get(l.faces)
+		m := face.Metrics()
+		b.base = max(b.base, float64(m.Ascent)/64)
+		descent = max(descent, float64(m.Descent)/64)
+		str := run.String()
+		run.Reset()
+		w := float64(font.MeasureString(face, str)) / 64
+		if strings.TrimSpace(str) != "" {
+			b.ops = append(b.ops, operation{x: b.w, text: str, ink: s.ink, face: key, bold: s.bold, italic: s.italic})
+		}
+		b.w += w
+	}
+	for _, ch := range text {
+		if ch == '\ufe0f' || ch == '\ufe0e' || ch == '\u200d' {
+			continue
+		}
+		f, r := l.pick(ch, s)
+		if active != f {
+			flush()
+			active = f
+		}
+		run.WriteRune(r)
+	}
+	flush()
+	b.h = b.base + descent
+	for i := range b.ops {
+		b.ops[i].y = b.base
+	}
+	if s.link {
+		b.rect(0, b.base+2, b.w, 1, 0, s.ink)
+	}
+	if s.strike {
+		b.rect(0, b.base-.32*s.size, b.w, max(1, .06*s.size), 0, s.ink)
+	}
+	return b
+}
