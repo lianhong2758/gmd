@@ -23,6 +23,8 @@ go run ./cmd -in example/report.md -width 850 -theme example/ocean.json -out out
 | `-in` | 内置示例 | UTF-8 Markdown 文件；相对图片路径从文档所在目录解析 |
 | `-out` | `output/markdown.png` | `.svg` 输出矢量图，`.png` 或无扩展名输出位图 |
 | `-width` | `1200` | 页面总宽度（像素），含左右内边距，高度自动计算 |
+| `-png-compression` | `default` | PNG 压缩：`default` 默认、`speed` 快速、`best` 最佳压缩、`none` 不压缩 |
+| `-image-scaler` | `catmullrom` | 位图中的图片缩放：`catmullrom` 或 `bilinear` |
 | `-theme` | `white` | 内置主题名或 `.json` 文件路径，相对路径从工作目录解析 |
 | `-font` / `-mono-font` | 自动选择 / Go Mono | 正文 / 代码字体文件，支持 TTF、OTF、TTC、OTC |
 | `-font-index` / `-mono-font-index` | `0` / `0` | 正文 / 代码字体在字体集合中的索引，从 0 开始 |
@@ -54,10 +56,12 @@ Goldmark 解析 Markdown 后，[排版器](renderer.go)计算文字、图片和�
 package main
 
 import (
+    "image/png"
     "log"
     "os"
 
     "github.com/lianhong2758/gmd"
+    "golang.org/x/image/draw"
 )
 
 func check(err error) {
@@ -75,6 +79,7 @@ func main() {
     check(err)
     r, err := gmd.New(gmd.Options{
         Width: 850, Theme: &theme, Font: font,
+        PNGCompression: png.BestSpeed, ImageScaler: draw.BiLinear,
         BaseDir: "example", Strict: true,
     })
     check(err)
@@ -82,10 +87,10 @@ func main() {
     check(err)
 
     check(os.MkdirAll("output", 0755))
-    png, err := os.Create("output/wave.png")
+    outPNG, err := os.Create("output/wave.png")
     check(err)
-    check(doc.WritePNG(png))
-    check(png.Close())
+    check(doc.WritePNG(outPNG))
+    check(outPNG.Close())
     svg, err := os.Create("output/wave.svg")
     check(err)
     check(doc.WriteSVG(svg))
@@ -93,6 +98,8 @@ func main() {
 }
 ```
 
+- **位图配置**：`Options.PNGCompression` 支持 `png.DefaultCompression`（默认）、`png.BestSpeed`、`png.BestCompression` 和 `png.NoCompression`。`Options.ImageScaler` 支持 `draw.CatmullRom`（默认）和 `draw.BiLinear`。两项均不改变 SVG 输出。
+- **画布复用**：写 PNG 时自动复用内部画布，单个像素缓冲区超过 32 MiB 时不缓存。`Render()` 和 `Image()` 返回独立位图。
 - **只输出一次**：用 `r.RenderToFile(src, path)` 自动建目录并先写临时文件，或用 `r.Render(src)` 获取位图。
 - **多次输出**：`doc.Size()` 返回页面尺寸，`doc.Image()` 每次生成独立位图。重复写出不会重新解析 Markdown 或加载图片，调用方负责关闭文件。
 - **自定义画布**：`doc.Draw(c)` 按图元的绘制顺序调用 [Canvas](canvas.go) 的 `DrawRect`、`DrawText` 或 `DrawImage`。原点在左上角，文字的 Y 是基线。复用已有位图时，用 `gmd.NewRasterCanvas(dst)` 包装 `*image.RGBA`，绘制后调用 `Close()` 释放缓存。

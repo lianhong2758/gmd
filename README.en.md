@@ -23,6 +23,8 @@ The first command renders the [embedded sample](example/sample.md) to `output/ma
 | `-in` | Embedded sample | UTF-8 Markdown file. Relative image paths resolve from the input file's directory. |
 | `-out` | `output/markdown.png` | Use `.svg` for vector output, or `.png` or no extension for a bitmap. |
 | `-width` | `1200` | Page width in pixels, including left and right padding. Height is automatic. |
+| `-png-compression` | `default` | PNG compression: `default`, `speed`, `best`, or `none` |
+| `-image-scaler` | `catmullrom` | Image scaling in bitmaps: `catmullrom` or `bilinear` |
 | `-theme` | `white` | Built-in name or path to a `.json` file. Relative paths resolve from the working directory. |
 | `-font` / `-mono-font` | Automatic / Go Mono | Body and code font files. Supported formats: TTF, OTF, TTC, OTC. |
 | `-font-index` / `-mono-font-index` | `0` / `0` | Zero-based indices of the body and code fonts in their respective collections. |
@@ -54,10 +56,12 @@ Save the following as `demo/main.go` and run `go run ./demo` from the repository
 package main
 
 import (
+    "image/png"
     "log"
     "os"
 
     "github.com/lianhong2758/gmd"
+    "golang.org/x/image/draw"
 )
 
 func check(err error) {
@@ -75,6 +79,7 @@ func main() {
     check(err)
     r, err := gmd.New(gmd.Options{
         Width: 850, Theme: &theme, Font: font,
+        PNGCompression: png.BestSpeed, ImageScaler: draw.BiLinear,
         BaseDir: "example", Strict: true,
     })
     check(err)
@@ -82,10 +87,10 @@ func main() {
     check(err)
 
     check(os.MkdirAll("output", 0755))
-    png, err := os.Create("output/wave.png")
+    outPNG, err := os.Create("output/wave.png")
     check(err)
-    check(doc.WritePNG(png))
-    check(png.Close())
+    check(doc.WritePNG(outPNG))
+    check(outPNG.Close())
     svg, err := os.Create("output/wave.svg")
     check(err)
     check(doc.WriteSVG(svg))
@@ -93,6 +98,8 @@ func main() {
 }
 ```
 
+- **Bitmap options:** `Options.PNGCompression` accepts `png.DefaultCompression` (default), `png.BestSpeed`, `png.BestCompression`, or `png.NoCompression`. `Options.ImageScaler` selects `draw.CatmullRom` (default) or `draw.BiLinear`. Neither option changes SVG output.
+- **Canvas reuse:** PNG writes automatically pool private canvases with pixel buffers up to 32 MiB each. `Render()` and `Image()` return independent bitmaps.
 - **One output:** `r.RenderToFile(src, path)` creates parent directories and writes to a temporary file before replacing the destination. Use `r.Render(src)` for an in-memory bitmap.
 - **Multiple outputs:** `doc.Size()` returns the page dimensions. Each call to `doc.Image()` creates a fresh bitmap. Writing the document again does not reparse Markdown or reload images. The caller closes the files.
 - **Custom canvas:** `doc.Draw(c)` calls `DrawRect`, `DrawText`, or `DrawImage` on a [Canvas](canvas.go) in paint order. The origin is the top left; the Y coordinate of text is its baseline. To draw into an existing `*image.RGBA`, wrap it with `gmd.NewRasterCanvas(dst)` and call `Close()` after drawing to release the caches.

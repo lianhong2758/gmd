@@ -6,6 +6,7 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/lianhong2758/gmd"
 	"github.com/lianhong2758/gmd/example"
 	markfont "github.com/lianhong2758/gmd/font"
+	"golang.org/x/image/draw"
 )
 
 // Run parses arguments without the program name and renders one document.
@@ -22,6 +24,8 @@ func Run(args []string) error {
 	flags := flag.NewFlagSet("gmd", flag.ContinueOnError)
 	in := flags.String("in", "", "Markdown 文件路径，留空则使用内置示例")
 	out := flags.String("out", "output/markdown.png", "输出文件，后缀选择 .png 或 .svg")
+	compression := flags.String("png-compression", "default", "PNG 压缩级别: default, speed, best, none")
+	scale := flags.String("image-scaler", "catmullrom", "位图缩放算法: catmullrom, bilinear")
 	width := flags.Int("width", 1200, "图片宽度")
 	font := flags.String("font", "", "外部正文字体路径 TTF/OTF/TTC/OTC")
 	fi := flags.Int("font-index", 0, "正文字体集合索引")
@@ -42,6 +46,26 @@ func Run(args []string) error {
 		Width: *width, Theme: &t, FontIndex: *fi, MonoFontIndex: *mi,
 		ImageLoader: gmd.LoadImage,
 		Warn:        func(err error) { fmt.Fprintln(os.Stderr, "警告:", err) },
+	}
+	switch strings.ToLower(*compression) {
+	case "default":
+		o.PNGCompression = png.DefaultCompression
+	case "speed":
+		o.PNGCompression = png.BestSpeed
+	case "best":
+		o.PNGCompression = png.BestCompression
+	case "none":
+		o.PNGCompression = png.NoCompression
+	default:
+		return fmt.Errorf("无效的 -png-compression: %q", *compression)
+	}
+	switch strings.ToLower(*scale) {
+	case "catmullrom":
+		o.ImageScaler = draw.CatmullRom
+	case "bilinear":
+		o.ImageScaler = draw.BiLinear
+	default:
+		return fmt.Errorf("无效的 -image-scaler: %q", *scale)
 	}
 	src := []byte(example.Markdown())
 	if *in != "" {

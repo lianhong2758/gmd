@@ -62,6 +62,11 @@ func (d *Document) Draw(c Canvas) error {
 	if c == nil {
 		return fmt.Errorf("gmd: nil canvas")
 	}
+	if raster, ok := c.(*RasterCanvas); ok && d.imageScaler != nil {
+		previous := raster.scaler
+		raster.scaler = d.imageScaler
+		defer func() { raster.scaler = previous }()
+	}
 	for _, o := range d.ops {
 		var err error
 		switch {

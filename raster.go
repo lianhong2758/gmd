@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"math"
 	"strconv"
+	"sync"
 
 	"golang.org/x/image/draw"
 	"golang.org/x/image/font"
@@ -20,6 +21,7 @@ import (
 // 并发绘制时请为每个任务单独创建画布。
 type RasterCanvas struct {
 	dst    *image.RGBA
+	scaler *draw.Kernel
 	faces  map[faceKey]font.Face
 	colors map[string]*image.Uniform
 	shapes vector.Rasterizer
@@ -32,7 +34,7 @@ type RasterCanvas struct {
 // 包装目标位图 dst，不清空像素。Document.Draw 会先绘制背景。
 // 绘制结束后请调用 Close，位图仍归调用方所有。
 func NewRasterCanvas(dst *image.RGBA) *RasterCanvas {
-	return &RasterCanvas{dst: dst, faces: make(map[faceKey]font.Face), colors: make(map[string]*image.Uniform)}
+	return &RasterCanvas{dst: dst, scaler: draw.CatmullRom, faces: make(map[faceKey]font.Face), colors: make(map[string]*image.Uniform)}
 }
 
 // Close releases cached font faces and scratch space, not the destination.
@@ -62,6 +64,37 @@ func (d *Document) rasterize() (*image.RGBA, error) {
 	c := NewRasterCanvas(dst)
 	defer c.Close()
 	return dst, d.Draw(c)
+}
+
+// Only pool private PNG canvases. Draw repaints the opaque background first.
+// 仅复用 PNG 编码内部的画布。Draw 会先用不透明背景覆盖整个页面。
+var pngCanvases sync.Pool
+
+const maxPooledPixelsBytes = 32 << 20
+
+func acquirePNGCanvas(size image.Point) *RasterCanvas {
+	rect := image.Rectangle{Max: size}
+	n := 4 * size.X * size.Y
+	if n <= maxPooledPixelsBytes {
+		if c, ok := pngCanvases.Get().(*RasterCanvas); ok {
+			if cap(c.dst.Pix) >= n {
+				c.dst.Pix = c.dst.Pix[:n]
+				c.dst.Stride = 4 * size.X
+				c.dst.Rect = rect
+			} else {
+				c.dst = image.NewRGBA(rect)
+			}
+			return c
+		}
+	}
+	return NewRasterCanvas(image.NewRGBA(rect))
+}
+
+func releasePNGCanvas(c *RasterCanvas) {
+	c.Close()
+	if cap(c.dst.Pix) <= maxPooledPixelsBytes {
+		pngCanvases.Put(c)
+	}
 }
 
 func (c *RasterCanvas) ink(hex string) (*image.Uniform, error) {
@@ -101,6 +134,6 @@ func (c *RasterCanvas) DrawImage(o ImageOp) error {
 	if dst.Empty() || !dst.Overlaps(c.dst.Bounds()) {
 		return nil
 	}
-	draw.CatmullRom.Scale(c.dst, dst, o.Source, o.Source.Bounds(), draw.Over, nil)
+	c.scaler.Scale(c.dst, dst, o.Source, o.Source.Bounds(), draw.Over, nil)
 	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"image/png"
 	"math"
 
 	"github.com/yuin/goldmark"
@@ -14,6 +15,7 @@ import (
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+	"golang.org/x/image/draw"
 	"golang.org/x/image/font"
 )
 
@@ -23,7 +25,13 @@ import (
 // Options 配置排版和资源加载。New 会复制选项，但渲染器和文档使用的字体字节必须保持只读。
 type Options struct {
 	Width int
-	Theme *Theme
+	// PNGCompression controls PNG output. Zero uses png.DefaultCompression.
+	// PNG 输出压缩级别，零值使用 png.DefaultCompression。
+	PNGCompression png.CompressionLevel
+	// ImageScaler selects draw.CatmullRom (default) or draw.BiLinear for bitmaps.
+	// 位图缩放使用 draw.CatmullRom（默认）或 draw.BiLinear。
+	ImageScaler *draw.Kernel
+	Theme       *Theme
 	// BaseDir resolves relative image paths; it does not restrict file access.
 	// BaseDir 用于解析相对图片路径，不限制文件访问范围。
 	BaseDir                                  string
@@ -58,6 +66,17 @@ type Renderer struct {
 //
 // 校验选项并加载字体。使用零值选项时，页面宽度为 1200 像素，主题为纯白。
 func New(o Options) (*Renderer, error) {
+	switch o.PNGCompression {
+	case png.DefaultCompression, png.NoCompression, png.BestSpeed, png.BestCompression:
+	default:
+		return nil, fmt.Errorf("invalid PNG compression level %d", o.PNGCompression)
+	}
+	if o.ImageScaler == nil {
+		o.ImageScaler = draw.CatmullRom
+	}
+	if o.ImageScaler != draw.CatmullRom && o.ImageScaler != draw.BiLinear {
+		return nil, fmt.Errorf("image scaler must be draw.CatmullRom or draw.BiLinear")
+	}
 	if o.Width == 0 {
 		o.Width = 1200
 	}
@@ -142,5 +161,8 @@ func (r *Renderer) Layout(src []byte) (*Document, error) {
 	page.rect(0, 0, float64(r.options.Width), h, 0, r.theme.Background)
 	page.place(content, pad, pad)
 	ops := make([]operation, 0, len(page.ops)+page.descendants)
-	return &Document{r.options.Width, int(h), page.flatten(ops, 0, 0, 1)}, nil
+	return &Document{
+		width: r.options.Width, height: int(h), ops: page.flatten(ops, 0, 0, 1),
+		pngCompression: r.options.PNGCompression, imageScaler: r.options.ImageScaler,
+	}, nil
 }

@@ -31,7 +31,7 @@ func TestCLI(t *testing.T) {
 		if ext == ".SVG" {
 			name = theme
 		}
-		err := cli.Run([]string{"-in", input, "-out", output, "-theme", name, "-width", "560", "-font", font, "-font-index", "0", "-mono-font", font, "-mono-font-index", "0"})
+		err := cli.Run([]string{"-in", input, "-out", output, "-theme", name, "-width", "560", "-png-compression", "speed", "-image-scaler", "bilinear", "-font", font, "-font-index", "0", "-mono-font", font, "-mono-font-index", "0"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -56,7 +56,7 @@ func TestCLI(t *testing.T) {
 	if cli.Run([]string{"-h"}) != flag.ErrHelp {
 		t.Error("help")
 	}
-	for _, args := range [][]string{{"-theme", "missing"}, {"-in", input + ".missing"}, {"-font", font + ".missing"}, {"-out", filepath.Join(dir, "out.invalid")}} {
+	for _, args := range [][]string{{"-png-compression", "bad"}, {"-image-scaler", "bad"}, {"-theme", "missing"}, {"-in", input + ".missing"}, {"-font", font + ".missing"}, {"-out", filepath.Join(dir, "out.invalid")}} {
 		if cli.Run(args) == nil {
 			t.Fatal("accepted", args)
 		}

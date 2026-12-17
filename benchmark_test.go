@@ -1,10 +1,13 @@
 package gmd
 
 import (
+	"image/png"
 	"io"
 	"os"
 	"strings"
 	"testing"
+
+	"golang.org/x/image/draw"
 )
 
 // GMD_BENCH_FONT selects a local CJK font; the other cases use bundled Go fonts.
@@ -117,6 +120,35 @@ func BenchmarkRaster(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				d.Image()
+			}
+		})
+	}
+}
+
+func BenchmarkStressPNG(b *testing.B) {
+	src, err := os.ReadFile("example/stress.md")
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		level  png.CompressionLevel
+		scaler *draw.Kernel
+	}{
+		{"Default", png.DefaultCompression, draw.CatmullRom},
+		{"Speed", png.BestSpeed, draw.CatmullRom},
+		{"SpeedBiLinear", png.BestSpeed, draw.BiLinear},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			r, err := New(Options{BaseDir: "example", Strict: true, PNGCompression: tc.level, ImageScaler: tc.scaler})
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if err := r.WritePNG(io.Discard, src); err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}

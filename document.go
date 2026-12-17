@@ -8,14 +8,18 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/image/draw"
 )
 
 // Document is an immutable, fully measured display list; reuse it for both formats.
 //
 // 文档保存排版完成的只读绘制指令，可复用于 PNG 和 SVG 输出。
 type Document struct {
-	width, height int
-	ops           []operation
+	width, height  int
+	ops            []operation
+	pngCompression png.CompressionLevel
+	imageScaler    *draw.Kernel
 }
 
 // Size returns the page dimensions in pixels, including padding.
@@ -38,11 +42,13 @@ func (r *Renderer) Render(src []byte) (image.Image, error) {
 //
 // 将排版结果绘制为位图并以 PNG 格式写入 w，不关闭 w。
 func (d *Document) WritePNG(w io.Writer) error {
-	im, err := d.rasterize()
-	if err != nil {
+	c := acquirePNGCanvas(d.Size())
+	defer releasePNGCanvas(c)
+	if err := d.Draw(c); err != nil {
 		return err
 	}
-	return png.Encode(w, im)
+	enc := png.Encoder{CompressionLevel: d.pngCompression}
+	return enc.Encode(w, c.dst)
 }
 
 // WritePNG lays out Markdown and writes a PNG to w without closing it.
