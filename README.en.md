@@ -117,7 +117,8 @@ func main() {
 go test -count=1 ./...
 go vet ./...
 go test -count=1 -run TestRenderBuiltinThemes ./example
+go test -v -count=1 -run '^TestRenderStress$' ./example
 go test -run '^$' -bench . -benchmem .
 ```
 
-The `example/` directory contains the test fixtures and [CLI integration tests](example/main_test.go). The third command regenerates just the three theme previews in `output/themes/`. Benchmarks skip Chinese text unless `GMD_BENCH_FONT` points to a suitable font. Only set `GMD_UPDATE_GOLDEN=1` when intentionally updating `TestLayoutGolden`; review the resulting change to the [reference image](example/layout.png).
+The `example/` directory contains the test fixtures and [CLI integration tests](example/cli_test.go). The third command regenerates just the three theme previews in `output/themes/`. The fourth command lays out and draws the [Markdown fixture](example/stress.md) 100 times, reporting elapsed time, Go heap allocations, GC cycles and process CPU usage (Windows and Unix, 100% per core). Use `-short` to skip this test. Benchmarks skip Chinese text unless `GMD_BENCH_FONT` points to a suitable font. Only set `GMD_UPDATE_GOLDEN=1` when intentionally updating `TestLayoutGolden`; review the resulting change to the [reference image](example/layout.png).

@@ -117,7 +117,8 @@ func main() {
 go test -count=1 ./...
 go vet ./...
 go test -count=1 -run TestRenderBuiltinThemes ./example
+go test -v -count=1 -run '^TestRenderStress$' ./example
 go test -run '^$' -bench . -benchmem .
 ```
 
-测试素材和 [CLI 集成测试](example/main_test.go) 集中在 `example/`。第三条命令单独生成 `output/themes/` 下的三张主题样图。基准测试默认跳过中文用例，可用 `GMD_BENCH_FONT` 指定字体路径。仅在有意改变排版效果时，才设置 `GMD_UPDATE_GOLDEN=1` 运行 `TestLayoutGolden` 并检查[参考图](example/layout.png)的变化。
+测试素材和 [CLI 集成测试](example/cli_test.go) 集中在 `example/`。第三条命令单独生成 `output/themes/` 下的三张主题样图。第四条命令对 [综合 Markdown 样例](example/stress.md) 重复排版并绘制位图 100 次，报告耗时、Go 堆分配、GC 次数和进程 CPU 占用（Windows、Unix，单核为 100%）。`-short` 可跳过该测试。基准测试默认跳过中文用例，可用 `GMD_BENCH_FONT` 指定字体路径。仅在有意改变排版效果时，才设置 `GMD_UPDATE_GOLDEN=1` 运行 `TestLayoutGolden` 并检查[参考图](example/layout.png)的变化。

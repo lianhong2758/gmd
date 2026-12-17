@@ -16,7 +16,7 @@ description: 维护 gmd 的 Go Markdown 渲染库与 CLI。用于排查 PNG/SVG 
 
 ## 保持兼容
 
-- `cmd/main.go` 和 `example/main_test.go` 共用 `internal/cli/cli.go` 的 `Run`。默认保留现有命令行参数、`theme.go` 的公开入口及三个内置主题 `white`、`github`、`vscode`。`example/ocean.json` 是外部示例，Chroma 样式名不是文档主题名。
+- `cmd/main.go` 和 `example/cli_test.go` 共用 `internal/cli/cli.go` 的 `Run`。默认保留现有命令行参数、`theme.go` 的公开入口及三个内置主题 `white`、`github`、`vscode`。`example/ocean.json` 是外部示例，Chroma 样式名不是文档主题名。
 - 保持纯 Go 的 `Canvas` 接口，不重新引入 gg。`Document.Draw` 先画背景，文字 Y 表示基线，首个绘制错误应直接返回。文档、字体数据和图片只读；可变缓存归单次排版或画布所有。
 - 图片加载策略见 `images.go`：库默认只读本地文件和 Base64，CLI 显式启用 HTTP(S)。`BaseDir` 不是沙箱。保留解码前的大小检查、普通模式的 `Warn` 和严格模式的错误返回。
 - Go 说明性注释用英文在前、中文在后，保留 `//go:embed` 等指令原样。改动公开行为时同步 [中文 README](../../../README.md) 和 [英文 README](../../../README.en.md) 的命令、默认值与示例。固定测试素材统一放在 `example/`，临时文件用 `t.TempDir()`。`example/sample.md` 会编译进 CLI，`example/report.md` 的 `signal.png` 相对于该文档解析。
