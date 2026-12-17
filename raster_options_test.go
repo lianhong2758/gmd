@@ -3,6 +3,7 @@ package gmd
 import (
 	"bytes"
 	"image"
+	"image/color"
 	"image/png"
 	"testing"
 
@@ -76,5 +77,23 @@ func TestConcurrentPNGReuse(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestOriginalSizeSkipsScaler(t *testing.T) {
+	src := image.NewRGBA(image.Rect(7, 9, 9, 10))
+	src.SetRGBA(7, 9, color.RGBA{R: 128, A: 128})
+	dst := image.NewRGBA(image.Rect(0, 0, 4, 2))
+	dst.SetRGBA(1, 0, color.RGBA{B: 255, A: 255})
+	c := NewRasterCanvas(dst)
+	defer c.Close()
+	// Any call to Scale would fail with a nil kernel.
+	// 不提供缩放器，确保原尺寸绘制不依赖缩放。
+	c.scaler = nil
+	if err := c.DrawImage(ImageOp{X: 0.5, Width: 2, Height: 1, Source: src}); err != nil {
+		t.Fatal(err)
+	}
+	if got := dst.RGBAAt(1, 0); got != (color.RGBA{R: 128, B: 127, A: 255}) {
+		t.Fatalf("unexpected composite: %v", got)
 	}
 }

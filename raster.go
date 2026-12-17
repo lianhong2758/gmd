@@ -116,10 +116,10 @@ func (c *RasterCanvas) ink(hex string) (*image.Uniform, error) {
 	return src, nil
 }
 
-// DrawImage scales the full source image to the destination rectangle and
+// DrawImage scales the source only when its pixel dimensions change and
 // composites it over the existing pixels.
 //
-// 将完整源图缩放到目标矩形，再叠加到已有像素上。
+// 仅在像素尺寸变化时缩放源图，再叠加到已有像素上。
 func (c *RasterCanvas) DrawImage(o ImageOp) error {
 	if c.dst == nil {
 		return fmt.Errorf("gmd: nil raster destination")
@@ -134,6 +134,11 @@ func (c *RasterCanvas) DrawImage(o ImageOp) error {
 	if dst.Empty() || !dst.Overlaps(c.dst.Bounds()) {
 		return nil
 	}
-	c.scaler.Scale(c.dst, dst, o.Source, o.Source.Bounds(), draw.Over, nil)
+	src := o.Source.Bounds()
+	if dst.Size() == src.Size() {
+		draw.Draw(c.dst, dst, o.Source, src.Min, draw.Over)
+		return nil
+	}
+	c.scaler.Scale(c.dst, dst, o.Source, src, draw.Over, nil)
 	return nil
 }
