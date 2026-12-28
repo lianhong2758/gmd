@@ -41,7 +41,7 @@ func (c *RenderContext) TextBox(text string, s TextStyle) *Block {
 			raw.ops[i].y = up
 		}
 	}
-	b.content = raw
+	b.content = raw.drawing
 	b.Width, b.Height, b.Baseline = raw.w, raw.h, raw.base
 	return b
 }
@@ -101,8 +101,7 @@ func (c *RenderContext) unpack(b *Block, err error) (renderedBlock, error) {
 	if h > 32767 || h*float64(c.l.options.Width) > 48e6 {
 		return renderedBlock{}, fmt.Errorf("extension block too tall")
 	}
-	raw := b.content
-	raw.w, raw.h, raw.base = b.Width, b.Height, b.Baseline
+	raw := box{w: b.Width, h: b.Height, base: b.Baseline, drawing: b.content}
 	return renderedBlock{raw, b.PaddingY}, nil
 }
 func (r renderedBlock) fit(width float64) box {

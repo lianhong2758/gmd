@@ -16,11 +16,14 @@ type Extension struct{}
 // New enables all supported formula syntaxes on one renderer.
 // New 为当前渲染器启用所有支持的公式语法。
 func New() Extension                  { return Extension{} }
+func (Extension) Name() string        { return "latex" }
 func (Extension) Languages() []string { return []string{"math", "latex"} }
 func (Extension) Delimiters() []gmd.Delimiter {
 	return []gmd.Delimiter{
-		{Open: "$", Close: "$", Accept: func(body, after string) bool {
-			return body != "" && body[0] != ' ' && body[len(body)-1] != ' ' && (after == "" || after[0] < '0' || after[0] > '9')
+		{Open: "$", Close: "$", CanOpen: func(after []byte) bool {
+			return len(after) > 0 && after[0] > ' ' && after[0] != '$'
+		}, CanClose: func(body, after []byte) bool {
+			return len(body) > 0 && body[len(body)-1] > ' ' && (len(after) == 0 || after[0] < '0' || after[0] > '9')
 		}},
 		{Open: "\\(", Close: "\\)"},
 	}

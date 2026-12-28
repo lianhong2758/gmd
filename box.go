@@ -12,7 +12,11 @@ type operation struct {
 }
 
 type box struct {
-	w, h, base  float64
+	w, h, base float64
+	drawing
+}
+
+type drawing struct {
 	ops         []operation
 	groups      []placement
 	descendants int
@@ -26,10 +30,12 @@ type box struct {
 type placement struct {
 	at    int
 	x, y  float64
-	child box
+	child drawing
 }
 
-func (b *box) place(child box, x, y float64) {
+func (b *box) place(child box, x, y float64) { b.drawing.place(child.drawing, x, y) }
+
+func (b *drawing) place(child drawing, x, y float64) {
 	n := len(child.ops) + child.descendants
 	if n == 0 {
 		return
@@ -38,7 +44,7 @@ func (b *box) place(child box, x, y float64) {
 	b.descendants += n
 }
 
-func (b *box) rect(x, y, w, h, r float64, c string) {
+func (b *drawing) rect(x, y, w, h, r float64, c string) {
 	if w > 0 && h > 0 {
 		b.ops = append(b.ops, operation{x: x, y: y, w: w, h: h, radius: min(r, w/2, h/2), ink: c})
 	}
@@ -48,6 +54,10 @@ func (b *box) scale(k float64) {
 	b.w *= k
 	b.h *= k
 	b.base *= k
+	b.drawing.scale(k)
+}
+
+func (b *drawing) scale(k float64) {
 	if b.zoom == 0 {
 		b.zoom = 1
 	}
@@ -57,7 +67,7 @@ func (b *box) scale(k float64) {
 // Resolve offsets and scales just once, into an exactly sized display list.
 //
 // 只在展开时计算一次偏移和缩放，按实际指令数预分配空间。
-func (b *box) flatten(dst []operation, x, y, k float64) []operation {
+func (b *drawing) flatten(dst []operation, x, y, k float64) []operation {
 	if b.zoom != 0 {
 		k *= b.zoom
 	}

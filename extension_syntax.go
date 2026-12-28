@@ -19,11 +19,16 @@ import (
 type Delimiter struct {
 	Open, Close string
 	Accept      func(body, after string) bool
+	// Inline guards borrow read-only slices. A false result abandons this opener.
+	// 行内检查只在调用期间借用只读切片，返回 false 时放弃本次起始符。
+	CanOpen  func(after []byte) bool
+	CanClose func(body, after []byte) bool
 }
 
 // InlineExtension returns a baseline-aligned box for a single-line span.
 // 行内扩展返回按基线对齐的单行内容。
 type InlineExtension interface {
+	Extension
 	Delimiters() []Delimiter
 	RenderInline(*RenderContext, string) (*InlineBox, error)
 }
@@ -31,11 +36,15 @@ type InlineExtension interface {
 // BlockExtension renders delimited, possibly multiline content on its own line.
 // 独立块扩展将分隔符中的内容单独居中排版，允许跨行。
 type BlockExtension interface {
+	Extension
 	BlockDelimiters() []Delimiter
 	RenderBlock(*RenderContext, string) (*Block, error)
 }
 
 type renderFunc func(*RenderContext, string) (*Block, error)
+
+const maxSyntaxBytes = 64 << 10
+
 type syntaxRule struct {
 	Delimiter
 	display bool
@@ -50,7 +59,7 @@ type extensionRegistry struct {
 
 func registerExtensions(list []Extension) (extensionRegistry, error) {
 	var reg extensionRegistry
-	var fences []FenceExtension
+
 	add := func(ds []Delimiter, display bool, render renderFunc) error {
 		if len(ds) == 0 {
 			return fmt.Errorf("gmd: no delimiters")
@@ -77,8 +86,12 @@ func registerExtensions(list []Extension) (extensionRegistry, error) {
 		return nil
 	}
 	for _, ext := range list {
-		if ext == nil || reflect.ValueOf(ext).Kind() == reflect.Pointer && reflect.ValueOf(ext).IsNil() {
+		v := reflect.ValueOf(ext)
+		if ext == nil || v.Kind() == reflect.Pointer && v.IsNil() {
 			return reg, fmt.Errorf("gmd: nil extension")
+		}
+		if strings.TrimSpace(ext.Name()) == "" {
+			return reg, fmt.Errorf("gmd: empty extension name")
 		}
 		f, fok := ext.(FenceExtension)
 		in, iok := ext.(InlineExtension)
@@ -87,7 +100,9 @@ func registerExtensions(list []Extension) (extensionRegistry, error) {
 			return reg, fmt.Errorf("gmd: unsupported extension %T", ext)
 		}
 		if fok {
-			fences = append(fences, f)
+			if err := reg.addFences(f); err != nil {
+				return reg, fmt.Errorf("%s: %w", ext.Name(), err)
+			}
 		}
 		if iok {
 			if err := add(in.Delimiters(), false, in.RenderInline); err != nil {
@@ -103,9 +118,7 @@ func registerExtensions(list []Extension) (extensionRegistry, error) {
 	for _, rules := range reg.rules {
 		sort.Slice(rules, func(i, j int) bool { return len(rules[i].Open) > len(rules[j].Open) })
 	}
-	var err error
-	reg.fences, err = registerFences(fences)
-	return reg, err
+	return reg, nil
 }
 
 type extensionNode struct {
@@ -132,19 +145,28 @@ func (reg extensionRegistry) Parse(_ ast.Node, r text.Reader, _ parser.Context) 
 		if !bytes.HasPrefix(line, []byte(rule.Open)) {
 			continue
 		}
+		if !rule.display && rule.CanOpen != nil && !rule.CanOpen(line[len(rule.Open):]) {
+			return nil
+		}
 		ln, pos := r.Position()
 		r.Advance(len(rule.Open))
 		var body strings.Builder
-		for body.Len() < 65536 {
+	lines:
+		for {
 			line, _ = r.PeekLine()
 			if len(line) == 0 {
 				break
 			}
-			for i := 0; i < len(line); i++ {
+			remaining := maxSyntaxBytes - body.Len()
+			for i := 0; i < len(line) && i <= remaining; i++ {
 				if bytes.HasPrefix(line[i:], []byte(rule.Close)) {
+					end := i + len(rule.Close)
+					if !rule.display && rule.CanClose != nil && !rule.CanClose(line[:i], line[end:]) {
+						break lines
+					}
 					candidate := body.String() + string(line[:i])
-					if rule.Accept == nil || rule.Accept(candidate, string(line[i+len(rule.Close):])) {
-						r.Advance(i + len(rule.Close))
+					if rule.Accept == nil || rule.Accept(candidate, string(line[end:])) {
+						r.Advance(end)
 						return &extensionNode{rule: rule, src: candidate}
 					}
 				}
@@ -152,7 +174,7 @@ func (reg extensionRegistry) Parse(_ ast.Node, r text.Reader, _ parser.Context) 
 					i++
 				}
 			}
-			if !rule.display {
+			if !rule.display || len(line) > remaining {
 				break
 			}
 			body.Write(line)

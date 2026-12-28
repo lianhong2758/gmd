@@ -10,11 +10,12 @@ import (
 // Extension implements one or more of FenceExtension, InlineExtension and
 // BlockExtension. New validates capabilities and concurrent layouts may share them.
 // 扩展实现围栏、行内和独立块接口中的一个或多个，New 校验能力，排版可并发调用。
-type Extension interface{}
+type Extension interface{ Name() string }
 
 // FenceExtension handles named fenced blocks.
 // 围栏扩展处理带语言标识的代码块。
 type FenceExtension interface {
+	Extension
 	Languages() []string
 	Render(ctx *RenderContext, source string) (*Block, error)
 }
@@ -32,6 +33,7 @@ type fenceGroup struct {
 	handlers map[string]FenceExtension
 }
 
+func (g *fenceGroup) Name() string        { return g.language }
 func (g *fenceGroup) Languages() []string { return []string{g.language} }
 func (g *fenceGroup) Render(ctx *RenderContext, src string) (*Block, error) {
 	for line := range strings.Lines(src) {
@@ -50,51 +52,45 @@ func (g *fenceGroup) Render(ctx *RenderContext, src string) (*Block, error) {
 	return nil, fmt.Errorf("unsupported or missing %s directive", g.language)
 }
 
-func registerFences(list []FenceExtension) (map[string]FenceExtension, error) {
-	var m map[string]FenceExtension
-	for _, ext := range list {
-		if ext == nil {
-			return nil, fmt.Errorf("gmd: nil extension")
+func (reg *extensionRegistry) addFences(ext FenceExtension) error {
+	names := ext.Languages()
+	if len(names) == 0 {
+		return fmt.Errorf("gmd: extension has no languages")
+	}
+	if reg.fences == nil {
+		reg.fences = make(map[string]FenceExtension)
+	}
+	for _, name := range names {
+		name = strings.ToLower(strings.TrimSpace(name))
+		if len(strings.Fields(name)) != 1 {
+			return fmt.Errorf("gmd: invalid extension language %q", name)
 		}
-		names := ext.Languages()
-		if len(names) == 0 {
-			return nil, fmt.Errorf("gmd: extension has no languages")
+		var keys []string
+		if directed, ok := ext.(DirectedExtension); ok {
+			keys = directed.Directives(name)
 		}
-		if m == nil {
-			m = make(map[string]FenceExtension)
+		if len(keys) == 0 {
+			if reg.fences[name] != nil {
+				return fmt.Errorf("gmd: duplicate extension language %q", name)
+			}
+			reg.fences[name] = ext
+			continue
 		}
-		for _, name := range names {
-			name = strings.ToLower(strings.TrimSpace(name))
-			if len(strings.Fields(name)) != 1 {
-				return nil, fmt.Errorf("gmd: invalid extension language %q", name)
+		if reg.fences[name] == nil {
+			reg.fences[name] = &fenceGroup{name, make(map[string]FenceExtension)}
+		}
+		group, ok := reg.fences[name].(*fenceGroup)
+		if !ok {
+			return fmt.Errorf("gmd: duplicate extension language %q", name)
+		}
+		for _, key := range keys {
+			if len(strings.Fields(key)) != 1 || strings.TrimSpace(key) != key || group.handlers[key] != nil {
+				return fmt.Errorf("gmd: invalid or duplicate %s directive %q", name, key)
 			}
-			var keys []string
-			if directed, ok := ext.(DirectedExtension); ok {
-				keys = directed.Directives(name)
-			}
-			if len(keys) == 0 {
-				if m[name] != nil {
-					return nil, fmt.Errorf("gmd: duplicate extension language %q", name)
-				}
-				m[name] = ext
-				continue
-			}
-			if m[name] == nil {
-				m[name] = &fenceGroup{name, make(map[string]FenceExtension)}
-			}
-			group, ok := m[name].(*fenceGroup)
-			if !ok {
-				return nil, fmt.Errorf("gmd: duplicate extension language %q", name)
-			}
-			for _, key := range keys {
-				if len(strings.Fields(key)) != 1 || strings.TrimSpace(key) != key || group.handlers[key] != nil {
-					return nil, fmt.Errorf("gmd: invalid or duplicate %s directive %q", name, key)
-				}
-				group.handlers[key] = ext
-			}
+			group.handlers[key] = ext
 		}
 	}
-	return m, nil
+	return nil
 }
 
 // RenderContext is valid only during Render. Width excludes enclosing margins.
@@ -111,14 +107,13 @@ type InlineBox = Block
 
 // Block records local drawing commands during rendering. Coordinates start at the top left.
 // Block 记录扩展的绘制操作，使用左上角为原点的局部坐标。
-
 type Block struct {
 	Width, Height, Baseline float64
 	// PaddingY is applied above and below the result after fitting to width.
 	// 按可用宽度缩放后为最终结果增加上下内边距。
 	PaddingY float64
 	ctx      *RenderContext
-	content  box
+	content  drawing
 	err      error
 }
 
@@ -131,6 +126,13 @@ func validSize(v float64) bool { return v > 0 && v <= 1e6 }
 func (c *RenderContext) MeasureText(text string, size float64) (width, height float64) {
 	if !(size >= 1 && size <= 1024) {
 		return 0, 0
+	}
+	if text == "" {
+		return 0, 0
+	}
+	if m, ok := c.l.measure(text, style{size: size}); ok {
+		metrics := m.face.Metrics()
+		return m.width, float64(metrics.Ascent+metrics.Descent) / 64
 	}
 	b := c.l.textBox(text, style{size: size})
 	return b.w, b.h
@@ -169,7 +171,7 @@ func (b *Block) DrawText(x, y float64, text string, size float64, color string) 
 		b.err = fmt.Errorf("invalid text size")
 		return
 	}
-	b.content.place(b.ctx.l.textBox(text, style{size: size, ink: color}), x, y)
+	b.content.place(b.ctx.l.textBox(text, style{size: size, ink: color}).drawing, x, y)
 }
 
 func (b *Block) DrawRect(r Rect) {

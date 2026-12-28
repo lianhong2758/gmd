@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"math"
 
+	"github.com/lianhong2758/gmd/internal/highlight"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
@@ -59,6 +60,8 @@ type Options struct {
 //
 // 渲染器在多次独立排版之间复用主题和已解析的字体。
 type Renderer struct {
+	lexers     *highlight.LexerCache
+	parser     parser.Parser
 	extensions extensionRegistry
 	options    Options
 	theme      Theme
@@ -105,12 +108,23 @@ func New(o Options) (*Renderer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Renderer{extensions: exts, options: o, theme: t, fonts: fs}, nil
+	opts := []goldmark.Option{goldmark.WithExtensions(extension.GFM)}
+	if len(exts.rules) > 0 {
+		opts = append(opts, goldmark.WithParserOptions(
+			parser.WithInlineParsers(util.Prioritized(exts, 140)),
+			parser.WithBlockParsers(util.Prioritized(displayParser{exts}, 140)),
+		))
+	}
+	return &Renderer{
+		parser:     goldmark.New(opts...).Parser(),
+		lexers:     &highlight.LexerCache{},
+		extensions: exts, options: o, theme: t, fonts: fs,
+	}, nil
 }
 
-// A layout owns all mutable state, including font.Face instances.
+// A layout owns its drawing state, including font.Face instances.
 //
-// 每次排版单独管理可变状态，包括 font.Face 实例。
+// 每次排版单独管理绘制状态，包括 font.Face 实例。
 type layout struct {
 	*Renderer
 	src      []byte
@@ -156,15 +170,7 @@ func (r *Renderer) Layout(src []byte) (*Document, error) {
 		measures: make(map[measureKey]metric),
 	}
 	defer closeFaces(l.faces)
-	opts := []goldmark.Option{goldmark.WithExtensions(extension.GFM)}
-	if len(r.extensions.rules) > 0 {
-		opts = append(opts, goldmark.WithParserOptions(
-			parser.WithInlineParsers(util.Prioritized(r.extensions, 140)),
-			parser.WithBlockParsers(util.Prioritized(displayParser{r.extensions}, 140)),
-		))
-	}
-	md := goldmark.New(opts...)
-	root := md.Parser().Parse(text.NewReader(src))
+	root := r.parser.Parse(text.NewReader(src))
 	pad := r.theme.Padding
 	content := l.blocks(root, float64(r.options.Width)-2*pad, 0)
 	h := max(1, math.Ceil(content.h+2*pad))

@@ -63,3 +63,40 @@ func mean(samples []float64) float64 {
 ~~~
 end of report
 ~~~
+
+## Pipeline diagrams
+
+```mermaid
+flowchart LR
+    A[Read] --> B[Filter] --> C[Report]
+```
+
+```mermaid
+sequenceDiagram
+    Client->>Server: Request
+    Server-->>Client: Result
+```
+
+```mermaid
+classDiagram
+    Signal <|-- Sample
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Ready
+    Ready --> [*]
+```
+
+```mermaid
+gantt
+    dateFormat YYYY-MM-DD
+    Collect :2026-01-01, 2d
+    Analyze :2026-01-03, 3d
+```
+
+```mermaid
+pie title Samples
+    "Accepted" : 90
+    "Rejected" : 10
+```

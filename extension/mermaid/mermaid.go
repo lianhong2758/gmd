@@ -23,6 +23,7 @@ func New(options ...Options) gmd.FenceExtension {
 	}
 	return renderer{o}
 }
+func (renderer) Name() string { return "mermaid" }
 func (renderer) Languages() []string {
 	return []string{"mermaid", "flowchart", "sequence", "sequencediagram", "gantt", "classdiagram", "statediagram", "statediagram-v2", "pie"}
 }

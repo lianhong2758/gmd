@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/lianhong2758/gmd/internal/highlight"
 )
 
@@ -20,7 +19,7 @@ func (l *layout) code(src, lang string, w float64) box {
 	p.pre = true
 	highlighted := false
 	if lang != "" && t.Highlight != "none" {
-		if lexer := lexers.Get(lang); lexer != nil {
+		if lexer := l.lexers.Get(lang); lexer != nil {
 			// Tokenize before wrapping so multiline strings and comments keep their style.
 			// 先对整个代码块分词再折行，保留跨行字符串和注释的高亮样式。
 			iter, err := chroma.Coalesce(lexer).Tokenise(nil, src)

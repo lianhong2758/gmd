@@ -116,9 +116,9 @@ func main() {
 | [InlineExtension](extension_syntax.go) | `Delimiters()` lists single-line pairs | `RenderInline` |
 | [BlockExtension](extension_syntax.go) | `BlockDelimiters()` lists display pairs | `RenderBlock` |
 
-Implement any combination. Fence names are case-insensitive. Use `DirectedExtension` to share a fence by opening keyword. Delimiters start with ASCII punctuation. Longer openers take priority, and `Accept` can reject a candidate closing marker. Duplicate openers, exclusive fence names or shared keywords cause `gmd.New` to fail. Rendering errors trigger `Warn` and source fallback unless `Strict` requests a layout error.
+Custom extensions now need a non-empty `Name() string`, for example `func (Chart) Name() string { return "chart" }`, and at least one interface from the table. Fence names are case-insensitive. Use `DirectedExtension` to share a fence by opening keyword. Delimiters start with ASCII punctuation. Longer openers take priority. Inline guards `CanOpen` and `CanClose` borrow read-only byte slices and abandon the opener on false. Rejecting a candidate with `Accept` continues the search. Duplicate openers, exclusive fence names or shared keywords cause `gmd.New` to fail. Rendering errors trigger `Warn` and source fallback unless `Strict` requests a layout error.
 
-`ctx.FontSize` follows heading and table sizing. Use `ctx.TextBox` for measured text, `ctx.NewBlock` for local drawings, and `Place` and `Scale` for composition. The inline `Baseline` is measured from the top. Descent equals `Height - Baseline`. Tables reuse measured results. Support concurrent calls and use each context only during its own render. See the [custom extension example](extension_syntax_test.go).
+`ctx.FontSize` follows heading and table sizing. Use `ctx.TextBox` for measured text, `ctx.NewBlock` for local drawings, and `Place` and `Scale` for composition. The inline `Baseline` is measured from the top. Descent equals `Height - Baseline`. Tables reuse measured results. Support concurrent calls and use each context only during its own render. See the [LaTeX implementation](extension/latex/latex.go).
 
 ### Mermaid diagrams (experimental)
 
@@ -184,7 +184,8 @@ go test -count=1 ./...
 go vet ./...
 go test -count=1 -run TestRenderBuiltinThemes ./example
 go test -v -count=1 -run '^TestRenderStress$' ./example
-go test -run '^$' -bench . -benchmem .
 ```
 
-The `example/` directory contains the test fixtures and [CLI integration tests](example/cli_test.go). The third command regenerates just the three theme previews in `output/themes/`. The fourth command lays out and draws the [Markdown fixture](example/stress.md) 100 times, reporting elapsed time, Go heap allocations, GC cycles and process CPU usage (Windows and Unix, 100% per core). Use `-short` to skip this test. Benchmarks skip Chinese text unless `GMD_BENCH_FONT` points to a suitable font. Only set `GMD_UPDATE_GOLDEN=1` when intentionally updating `TestLayoutGolden`; review the resulting change to the [reference image](example/layout.png).
+[Rendering tests](example/render_test.go) call the Go library directly and draw PNG and SVG from the same layout. The third command writes previews of all three themes to `output/themes/`. The CLI lives in [cmd/main.go](cmd/main.go).
+
+The [stress test](example/render_stress_test.go) renders the same [Markdown](example/stress.md) with extensions disabled and with both LaTeX and Mermaid enabled. It covers math and all six diagram types. Each configuration uses the default theme at 1200 pixels, warms up once, then times 100 layouts and bitmap draws, excluding encoding and file output. Logs compare elapsed time, time per megapixel, allocations, GC cycles and process CPU usage (Windows and Unix, 100% per core). With extensions disabled, fences render as code, changing the page height and drawing workload. Use `-short` to skip this test.

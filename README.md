@@ -116,9 +116,9 @@ func main() {
 | [InlineExtension](extension_syntax.go) | `Delimiters()` 返回单行分隔符 | `RenderInline` |
 | [BlockExtension](extension_syntax.go) | `BlockDelimiters()` 返回独立块分隔符 | `RenderBlock` |
 
-一个扩展可实现任意组合。围栏名忽略大小写，可用 `DirectedExtension` 按首行关键字共享围栏。分隔符以 ASCII 标点开头，长前缀优先，`Accept` 可拒绝候选结束符。重复的起始符、独占围栏名或共享关键字会使 `gmd.New` 返回错误。扩展返回错误时，普通模式通过 `Warn` 报告并展示源码，严格模式返回排版错误。
+自定义扩展现在需要实现 `Name() string` 并返回非空名称，例如 `func (Chart) Name() string { return "chart" }`。同时实现上表中的至少一个接口。围栏名忽略大小写，可用 `DirectedExtension` 按首行关键字共享围栏。分隔符以 ASCII 标点开头，长前缀优先，行内规则可用 `CanOpen` 和 `CanClose` 检查只读字节切片，返回 false 即放弃当前起始符。`Accept` 拒绝候选时会继续查找下一个结束符。重复的起始符、独占围栏名或共享关键字会使 `gmd.New` 返回错误。扩展返回错误时，普通模式通过 `Warn` 报告并展示源码，严格模式返回排版错误。
 
-`ctx.FontSize` 随标题和表格变化。`ctx.TextBox` 返回文字块，`ctx.NewBlock` 创建绘制区域，`Place` 和 `Scale` 支持嵌套和缩放。行内块的 `Baseline` 为顶部到基线的距离，下降高度为 `Height - Baseline`。表格测宽后复用渲染结果。扩展须支持并发，渲染上下文仅在本次调用内有效。见[自定义扩展示例](extension_syntax_test.go)。
+`ctx.FontSize` 随标题和表格变化。`ctx.TextBox` 返回文字块，`ctx.NewBlock` 创建绘制区域，`Place` 和 `Scale` 支持嵌套和缩放。行内块的 `Baseline` 为顶部到基线的距离，下降高度为 `Height - Baseline`。表格测宽后复用渲染结果。扩展须支持并发，渲染上下文仅在本次调用内有效。见[LaTeX 扩展实现](extension/latex/latex.go)。
 
 ### Mermaid 图表（实验性）
 
@@ -184,7 +184,8 @@ go test -count=1 ./...
 go vet ./...
 go test -count=1 -run TestRenderBuiltinThemes ./example
 go test -v -count=1 -run '^TestRenderStress$' ./example
-go test -run '^$' -bench . -benchmem .
 ```
 
-测试素材和 [CLI 集成测试](example/cli_test.go) 集中在 `example/`。第三条命令单独生成 `output/themes/` 下的三张主题样图。第四条命令对 [综合 Markdown 样例](example/stress.md) 重复排版并绘制位图 100 次，报告耗时、Go 堆分配、GC 次数和进程 CPU 占用（Windows、Unix，单核为 100%）。`-short` 可跳过该测试。基准测试默认跳过中文用例，可用 `GMD_BENCH_FONT` 指定字体路径。仅在有意改变排版效果时，才设置 `GMD_UPDATE_GOLDEN=1` 运行 `TestLayoutGolden` 并检查[参考图](example/layout.png)的变化。
+[渲染测试](example/render_test.go) 直接调用 Go 库，复用同一份排版结果生成 PNG 和 SVG。第三条命令将三个主题的预览图写入 `output/themes/`。命令行实现集中在 [cmd/main.go](cmd/main.go)。
+
+[压力测试](example/render_stress_test.go) 对同一份 [Markdown](example/stress.md) 分别关闭所有扩展和开启 LaTeX、Mermaid，覆盖公式和六类图表。两组均使用默认主题和 1200 像素宽度，各预热一次后计时 100 次，只计算排版与位图绘制。日志对比耗时、每百万像素耗时、分配量、GC 次数和进程 CPU 占用（Windows、Unix，单核为 100%）。关闭扩展时围栏显示为代码，输出高度和绘制内容会变化。使用 `-short` 跳过压力测试。

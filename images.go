@@ -108,5 +108,5 @@ func (l *layout) picture(src string, width float64) (box, bool) {
 	size := im.Bounds().Size()
 	w := min(width, float64(size.X))
 	h := w * float64(size.Y) / float64(size.X)
-	return box{w: w, h: h, base: h, ops: []operation{{w: w, h: h, img: im}}}, true
+	return box{w: w, h: h, base: h, drawing: drawing{ops: []operation{{w: w, h: h, img: im}}}}, true
 }

@@ -23,7 +23,7 @@ var displayKind = ast.NewNodeKind("ExtensionBlock")
 func (*displayNode) Kind() ast.NodeKind           { return displayKind }
 func (*displayNode) IsRaw() bool                  { return true }
 func (n *displayNode) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
-func (p displayParser) Open(_ ast.Node, r text.Reader, pc parser.Context) (ast.Node, parser.State) {
+func (p displayParser) Open(parent ast.Node, r text.Reader, pc parser.Context) (ast.Node, parser.State) {
 	line, seg := r.PeekLine()
 	pos := pc.BlockOffset()
 	if pos < 0 || pos >= len(line) {
@@ -36,7 +36,13 @@ func (p displayParser) Open(_ ast.Node, r text.Reader, pc parser.Context) (ast.N
 		// Leave unmatched openers in Markdown so they cannot consume the document.
 		// 未配对的起始标记留给 Markdown，避免吞掉后续文档。
 		src := r.Source()
-		if !hasClosingLine(src[seg.Stop:min(len(src), seg.Stop+65536)], rule.Close) {
+		depth := 0
+		for n := parent; n != nil; n = n.Parent() {
+			if n.Kind() == ast.KindBlockquote {
+				depth++
+			}
+		}
+		if !hasClosingLine(src[seg.Stop:], rule.Close, depth) {
 			continue
 		}
 		r.Advance(pos + len(rule.Open))
@@ -44,16 +50,24 @@ func (p displayParser) Open(_ ast.Node, r text.Reader, pc parser.Context) (ast.N
 	}
 	return nil, parser.NoChildren
 }
-func hasClosingLine(src []byte, close string) bool {
+func hasClosingLine(src []byte, close string, depth int) bool {
+	remaining := maxSyntaxBytes
 	for line := range bytes.Lines(src) {
+		if len(line) > remaining+len(close)+2 {
+			return false
+		}
+		remaining -= len(line)
 		line = bytes.TrimSpace(line)
-		for len(line) > 0 && line[0] == '>' {
+		for range depth {
+			if len(line) == 0 || line[0] != '>' {
+				return false
+			}
 			line = bytes.TrimSpace(line[1:])
 		}
 		if bytes.Equal(line, []byte(close)) {
 			return true
 		}
-		if bytes.Contains(line, []byte(close)) {
+		if remaining < 0 || bytes.Contains(line, []byte(close)) {
 			return false
 		}
 	}

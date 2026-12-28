@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 
 	"github.com/go-fonts/dejavu/dejavumathtexgyre"
 	"golang.org/x/image/font"
@@ -14,7 +15,10 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-type fontSet struct{ body, mono, emoji, symbols *opentype.Font }
+type fontSet struct {
+	body, mono, emoji *opentype.Font
+	symbols           func() (*opentype.Font, error)
+}
 
 func loadFont(data []byte, idx int) (*opentype.Font, error) {
 	collection, e := opentype.ParseCollection(data)
@@ -45,7 +49,9 @@ func loadFonts(o Options) (fs fontSet, err error) {
 			return fs, fmt.Errorf("emoji: %w", err)
 		}
 	}
-	fs.symbols, err = loadFont(dejavumathtexgyre.TTF, 0)
+	// Ordinary text only needs this font when other fonts lack a glyph.
+	// 普通文本仅在其他字体缺字时才需要符号字体。
+	fs.symbols = sync.OnceValues(func() (*opentype.Font, error) { return loadFont(dejavumathtexgyre.TTF, 0) })
 	return
 }
 
@@ -103,22 +109,32 @@ func (l *layout) pick(r rune, s style) (*opentype.Font, rune) {
 	if s.mono {
 		primary = fs.mono
 	} else if s.symbols {
-		primary = fs.symbols
+		primary, _ = fs.symbols()
 	} else if r >= 0x1f000 && fs.emoji != nil {
 		primary = fs.emoji
 	}
-	for _, f := range []*opentype.Font{primary, fs.body, fs.emoji, fs.symbols} {
+	for _, f := range []*opentype.Font{primary, fs.body, fs.emoji} {
 		if f != nil {
 			if id, e := f.GlyphIndex(nil, r); e == nil && id != 0 {
 				return f, r
 			}
 		}
 	}
+	symbols, err := fs.symbols()
+	if err != nil {
+		l.fail(fmt.Errorf("symbols: %w", err))
+		return fs.body, '?'
+	}
+	if symbols != primary {
+		if id, e := symbols.GlyphIndex(nil, r); e == nil && id != 0 {
+			return symbols, r
+		}
+	}
 	if !l.missing[r] {
 		l.missing[r] = true
 		l.issue(fmt.Errorf("missing glyph %U; specify a font covering the text", r))
 	}
-	return fs.symbols, '?'
+	return symbols, '?'
 }
 
 // textBox shares the baseline across fallback fonts and measures whole runs
