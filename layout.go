@@ -34,6 +34,11 @@ func (l *layout) blocks(parent ast.Node, w float64, depth int) box {
 			p := l.newFlow(w, s.size*t.BaseLineHeight)
 			p.inline(n, s)
 			b = p.finish()
+		case *displayNode:
+			gap = t.ParagraphGap
+			p := l.newFlow(w, s.size*t.BaseLineHeight)
+			p.displayExtension(v, s)
+			b = p.finish()
 		case *ast.Blockquote:
 			dx := t.QuotePaddingX + t.QuoteBarWidth
 			child := l.blocks(v, w-dx-t.QuotePaddingX, depth+1)
@@ -84,10 +89,8 @@ func (l *layout) blocks(parent ast.Node, w float64, depth int) box {
 				seg := n.Lines().At(i)
 				raw.Write(seg.Value(l.src))
 			}
-			if lang == "math" || lang == "latex" {
-				p := l.newFlow(w, s.size*t.BaseLineHeight)
-				p.math(&mathNode{expr: raw.String(), display: true}, s)
-				b = p.finish()
+			if handler := l.extensions.fences[lang]; handler != nil {
+				b = l.extended(handler, lang, raw.String(), w)
 			} else {
 				b = l.code(raw.String(), lang, w)
 			}

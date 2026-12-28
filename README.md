@@ -61,6 +61,7 @@ import (
     "os"
 
     "github.com/lianhong2758/gmd"
+    "github.com/lianhong2758/gmd/extension/latex"
     "golang.org/x/image/draw"
 )
 
@@ -79,6 +80,7 @@ func main() {
     check(err)
     r, err := gmd.New(gmd.Options{
         Width: 850, Theme: &theme, Font: font,
+        Extensions: []gmd.Extension{latex.New()},
         PNGCompression: png.BestSpeed, ImageScaler: draw.BiLinear,
         BaseDir: "example", Strict: true,
     })
@@ -104,6 +106,61 @@ func main() {
 - **多次输出**：`doc.Size()` 返回页面尺寸，`doc.Image()` 每次生成独立位图。重复写出不会重新解析 Markdown 或加载图片，调用方负责关闭文件。
 - **自定义画布**：`doc.Draw(c)` 按图元的绘制顺序调用 [Canvas](canvas.go) 的 `DrawRect`、`DrawText` 或 `DrawImage`。原点在左上角，文字的 Y 是基线。复用已有位图时，用 `gmd.NewRasterCanvas(dst)` 包装 `*image.RGBA`，绘制后调用 `Close()` 释放缓存。
 
+## 扩展与数学公式
+
+**Go 库迁移提示**　公式解析已移到 [extension/latex](extension/latex/)。原先的调用方需要在 `Options.Extensions` 注册 `latex.New()`。不注册时，公式分隔符按普通 Markdown 解析，`math` 和 `latex` 围栏按普通代码块绘制。CLI 默认注册 LaTeX 和 Mermaid。两者都可以单独使用。
+
+| 可选接口 | 注册语法 | 绘制方法 |
+| --- | --- | --- |
+| [FenceExtension](extension.go) | `Languages()` 返回围栏名称 | `Render` |
+| [InlineExtension](extension_syntax.go) | `Delimiters()` 返回单行分隔符 | `RenderInline` |
+| [BlockExtension](extension_syntax.go) | `BlockDelimiters()` 返回独立块分隔符 | `RenderBlock` |
+
+一个扩展可实现任意组合。围栏名忽略大小写，可用 `DirectedExtension` 按首行关键字共享围栏。分隔符以 ASCII 标点开头，长前缀优先，`Accept` 可拒绝候选结束符。重复的起始符、独占围栏名或共享关键字会使 `gmd.New` 返回错误。扩展返回错误时，普通模式通过 `Warn` 报告并展示源码，严格模式返回排版错误。
+
+`ctx.FontSize` 随标题和表格变化。`ctx.TextBox` 返回文字块，`ctx.NewBlock` 创建绘制区域，`Place` 和 `Scale` 支持嵌套和缩放。行内块的 `Baseline` 为顶部到基线的距离，下降高度为 `Height - Baseline`。表格测宽后复用渲染结果。扩展须支持并发，渲染上下文仅在本次调用内有效。见[自定义扩展示例](extension_syntax_test.go)。
+
+### Mermaid 图表（实验性）
+
+CLI 默认启用 [Mermaid 扩展](extension/mermaid/)，在同一文档中支持流程图、序列图、类图、状态图、甘特图和饼图，见[六种图表混排示例](example/diagrams.md)。原来分别导入的三个图表包已合并，迁移时只注册一次 `mermaid.New()`。Go 库按渲染器显式注册，未注册时显示普通代码块。二级包不保证语法兼容性或绘制准确性。
+
+```go
+import (
+    "github.com/lianhong2758/gmd"
+    "github.com/lianhong2758/gmd/extension/latex"
+    "github.com/lianhong2758/gmd/extension/mermaid"
+)
+
+func newRenderer() (*gmd.Renderer, error) {
+    return gmd.New(gmd.Options{
+        Extensions: []gmd.Extension{latex.New(), mermaid.New()},
+    })
+}
+```
+
+````markdown
+```mermaid
+flowchart TD
+    A([Start]) --> B{Ready?}
+    B -->|Yes| C[Run]
+    B -.->|No| A
+```
+````
+
+```sh
+go run ./cmd -in example/diagrams.md -out output/diagrams.svg
+```
+
+- 在 `mermaid` 或 `flowchart` 围栏中以 `flowchart` 或 `graph` 加方向开头。支持 `TD`、`TB`、`BT`、`LR`、`RL`，节点可写为 `A[x]`、`A(x)`、`A([x])`、`A{x}`、`A((x))`。支持 `-->`、`---`、`-.->`、条件标签、链式连接和单独一行的 `%%` 注释。
+- 可用 `mermaid.New(mermaid.Options{NodeGap: 36, RankGap: 56, FontSize: 18, LineWidth: 2})` 调整间距、字号和线宽。图形沿用主题和字体，居中并按需缩小。每图最多 64 KiB、256 个节点、512 条边。复杂回路可能交叉或重叠，不支持子图和样式指令。
+- 时序图在 `mermaid` 或 `sequence` 围栏中以 `sequenceDiagram` 开头。支持 `participant A as 客户端`、`autonumber`、`A->>+B: 请求`、`B-->>-A: 返回`、自调用和 `Note over A,B: 说明`。不支持 `alt`、`loop` 等组合片段。每图最多 24 个参与者、256 条消息或注释。
+- 甘特图在 `mermaid` 或 `gantt` 围栏中以 `gantt` 开头。支持 `title`、`section`、`YYYY-MM-DD` 日期、按天或周计算的工期、`done`、`active`、`crit` 和零工期里程碑。例如 `开发 :active, dev, 2026-12-01, 1w` 和 `上线 :milestone, after dev, 0d`。任务必须写明起始日期或 `after` 依赖，结束日期不含当天，不排除周末。每图最多 256 个任务。
+- 类图用 `classDiagram` 声明。支持类成员块、`Order : +submit()`、继承、实现、组合、聚合、关联、依赖和关系标签。多重性合并显示在关系文字中。暂不支持命名空间。
+- 状态图用 `stateDiagram-v2` 或 `stateDiagram` 声明。支持 `[*]` 起止节点、`state "待付款" as Pending`、`Pending --> Paid : 支付成功` 和 `direction LR`，暂不支持复合状态。
+- 饼图用 `pie showData title 订单分布` 声明，每行写一项，如 `"已完成" : 42`。标题和 `showData` 可省略。最多 64 个正数，小于 10% 的扇区只在图例中显示百分比。
+- 运行 `go test -count=1 -run '^TestRenderDiagrams$' ./example` 在 `output/diagrams/` 生成三种主题的 PNG 和 SVG。
+- PNG 和 SVG 支持原生多边形。自定义画布可实现 [PolygonCanvas](polygon.go)，否则通过 `DrawImage` 接收多边形位图。
+
 ## 渲染规则与限制
 
 | 内容 | 行为 |
@@ -117,6 +174,8 @@ func main() {
 **资源访问**：命令行允许本地文件、Base64 和 HTTP(S) 图片，只用于可信文档。库默认不发起 HTTP 请求，但 `BaseDir` 不是访问边界。处理不可信输入时，应提供受限的 `Options.ImageLoader`。默认单图上限 16 MiB、2400 万像素；页面宽高分别不超过 16384、32767 像素，总面积不超过 4800 万像素。
 
 **错误处理**：默认用替代文本、问号或公式源码表示缺图、缺字或公式解析失败。通过 `Options.Warn` 接收警告，或设置 `Strict: true` 让排版返回错误。
+
+运行 `go test -count=1 -run '^TestRenderFlowcharts$' ./example` 可将[六组流程图用例](example/flowchart_cases.md)导出到 `output/flowcharts/`，包含三种内置主题及 420 像素窄版的 PNG 和 SVG。
 
 ## 验证与示例图
 

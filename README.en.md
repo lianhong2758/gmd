@@ -61,6 +61,7 @@ import (
     "os"
 
     "github.com/lianhong2758/gmd"
+    "github.com/lianhong2758/gmd/extension/latex"
     "golang.org/x/image/draw"
 )
 
@@ -79,6 +80,7 @@ func main() {
     check(err)
     r, err := gmd.New(gmd.Options{
         Width: 850, Theme: &theme, Font: font,
+        Extensions: []gmd.Extension{latex.New()},
         PNGCompression: png.BestSpeed, ImageScaler: draw.BiLinear,
         BaseDir: "example", Strict: true,
     })
@@ -104,6 +106,61 @@ func main() {
 - **Multiple outputs:** `doc.Size()` returns the page dimensions. Each call to `doc.Image()` creates a fresh bitmap. Writing the document again does not reparse Markdown or reload images. The caller closes the files.
 - **Custom canvas:** `doc.Draw(c)` calls `DrawRect`, `DrawText`, or `DrawImage` on a [Canvas](canvas.go) in paint order. The origin is the top left; the Y coordinate of text is its baseline. To draw into an existing `*image.RGBA`, wrap it with `gmd.NewRasterCanvas(dst)` and call `Close()` after drawing to release the caches.
 
+## Extensions and math
+
+**Go migration** — Register `latex.New()` in `Options.Extensions` to enable [math](extension/latex/). Without it, delimiters follow ordinary Markdown rules and `math` and `latex` fences remain code blocks. The CLI enables both LaTeX and Mermaid. The library accepts either one independently.
+
+| Optional interface | Syntax | Rendering method |
+| --- | --- | --- |
+| [FenceExtension](extension.go) | `Languages()` lists fence names | `Render` |
+| [InlineExtension](extension_syntax.go) | `Delimiters()` lists single-line pairs | `RenderInline` |
+| [BlockExtension](extension_syntax.go) | `BlockDelimiters()` lists display pairs | `RenderBlock` |
+
+Implement any combination. Fence names are case-insensitive. Use `DirectedExtension` to share a fence by opening keyword. Delimiters start with ASCII punctuation. Longer openers take priority, and `Accept` can reject a candidate closing marker. Duplicate openers, exclusive fence names or shared keywords cause `gmd.New` to fail. Rendering errors trigger `Warn` and source fallback unless `Strict` requests a layout error.
+
+`ctx.FontSize` follows heading and table sizing. Use `ctx.TextBox` for measured text, `ctx.NewBlock` for local drawings, and `Place` and `Scale` for composition. The inline `Baseline` is measured from the top. Descent equals `Height - Baseline`. Tables reuse measured results. Support concurrent calls and use each context only during its own render. See the [custom extension example](extension_syntax_test.go).
+
+### Mermaid diagrams (experimental)
+
+The CLI enables the [Mermaid extension](extension/mermaid/) by default. See the [sample combining all six diagram types](example/diagrams.md). Replace the three previous extension imports and registrations with a single `mermaid.New()`. In Go, register extensions per renderer. Unregistered fences remain code blocks. Extension packages do not guarantee syntax compatibility or rendering accuracy.
+
+```go
+import (
+    "github.com/lianhong2758/gmd"
+    "github.com/lianhong2758/gmd/extension/latex"
+    "github.com/lianhong2758/gmd/extension/mermaid"
+)
+
+func newRenderer() (*gmd.Renderer, error) {
+    return gmd.New(gmd.Options{
+        Extensions: []gmd.Extension{latex.New(), mermaid.New()},
+    })
+}
+```
+
+````markdown
+```mermaid
+flowchart TD
+    A([Start]) --> B{Ready?}
+    B -->|Yes| C[Run]
+    B -.->|No| A
+```
+````
+
+```sh
+go run ./cmd -in example/diagrams.md -out output/diagrams.svg
+```
+
+- Start a `mermaid` or `flowchart` fence with `flowchart` or `graph` and a direction (`TD`, `TB`, `BT`, `LR`, `RL`). Use `A[x]`, `A(x)`, `A([x])`, `A{x}`, or `A((x))` for nodes. Edges support `-->`, `---`, `-.->`, labels and chains. Put `%%` comments on their own lines.
+- Customize spacing, font size and line width with `mermaid.New(mermaid.Options{NodeGap: 36, RankGap: 56, FontSize: 18, LineWidth: 2})`. Diagrams inherit fonts and colors, center automatically and shrink to fit. Each diagram allows up to 64 KiB, 256 nodes and 512 edges. Complex loops may overlap. Subgraphs and style directives are unsupported.
+- Start a `mermaid` or `sequence` fence with `sequenceDiagram`. Use `participant A as Client`, `autonumber`, `A->>+B: request`, `B-->>-A: reply`, self calls and `Note over A,B: text`. Fragments such as `alt` and `loop` are unsupported. Limits are 24 participants and 256 events.
+- Start a `mermaid` or `gantt` fence with `gantt`. Use `title`, `section`, `YYYY-MM-DD` dates, day or week durations, `done`, `active`, `crit` and zero-duration milestones. For example, use `Build :active, dev, 2026-12-01, 1w` followed by `Ship :milestone, after dev, 0d`. Each task needs a start date or an `after` dependency. End dates are exclusive and weekends count. Limit of 256 tasks.
+- Start class diagrams with `classDiagram`. Class blocks, inline members such as `Order : +submit()`, inheritance, realization, composition, aggregation, association, dependency and relation labels are supported. Multiplicities share the relationship label. Namespaces are unsupported.
+- Start state diagrams with `stateDiagram-v2` or `stateDiagram`. Use `[*]` for initial and final states, `state "Waiting" as Pending` for aliases, `Pending --> Paid : success` for transitions and `direction LR` for orientation. Composite states are unsupported.
+- Start a pie chart with `pie showData title Orders` and add up to 64 positive values such as `"Completed" : 42` on separate lines. The title and `showData` are optional. Percentages below 10% appear only in the legend.
+- Run `go test -count=1 -run '^TestRenderDiagrams$' ./example` to generate PNG and SVG files in `output/diagrams/` for all three themes.
+- PNG and SVG draw polygons natively. Custom canvases can implement [PolygonCanvas](polygon.go) or receive polygon bitmaps through `DrawImage`.
+
 ## Rendering behavior and limits
 
 | Content | Behavior |
@@ -117,6 +174,8 @@ func main() {
 **Resource access:** Use the CLI only with trusted documents. It accepts local files, Base64 data, and HTTP(S) images. The library makes no HTTP requests by default, but `BaseDir` does not restrict file access. Provide a restricted `Options.ImageLoader` for untrusted input. The default loaders limit each image to 16 MiB and 24 million pixels. Pages are limited to 16,384 pixels wide, 32,767 pixels high, and 48 million pixels in total.
 
 **Errors:** By default, missing images show their alt text, missing glyphs become question marks, and invalid formulas show their source. Set `Options.Warn` to collect warnings or `Strict: true` to fail layout on these errors.
+
+Run `go test -count=1 -run '^TestRenderFlowcharts$' ./example` to export [six flowchart cases](example/flowchart_cases.md) to `output/flowcharts/` as PNG and SVG for all three themes and a 420-pixel narrow page.
 
 ## Tests and sample images
 

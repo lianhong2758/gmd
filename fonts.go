@@ -14,7 +14,7 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-type fontSet struct{ body, mono, emoji, formula *opentype.Font }
+type fontSet struct{ body, mono, emoji, symbols *opentype.Font }
 
 func loadFont(data []byte, idx int) (*opentype.Font, error) {
 	collection, e := opentype.ParseCollection(data)
@@ -45,7 +45,7 @@ func loadFonts(o Options) (fs fontSet, err error) {
 			return fs, fmt.Errorf("emoji: %w", err)
 		}
 	}
-	fs.formula, err = loadFont(dejavumathtexgyre.TTF, 0)
+	fs.symbols, err = loadFont(dejavumathtexgyre.TTF, 0)
 	return
 }
 
@@ -92,7 +92,7 @@ func closeFaces(cache map[faceKey]font.Face) {
 type style struct {
 	size                                            float64
 	ink                                             string
-	bold, italic, mono, code, link, strike, formula bool
+	bold, italic, mono, code, link, strike, symbols bool
 }
 
 func (l *layout) body() style { return style{size: l.theme.BaseFontSize, ink: l.theme.Text} }
@@ -102,12 +102,12 @@ func (l *layout) pick(r rune, s style) (*opentype.Font, rune) {
 	primary := fs.body
 	if s.mono {
 		primary = fs.mono
-	} else if s.formula {
-		primary = fs.formula
+	} else if s.symbols {
+		primary = fs.symbols
 	} else if r >= 0x1f000 && fs.emoji != nil {
 		primary = fs.emoji
 	}
-	for _, f := range []*opentype.Font{primary, fs.body, fs.emoji, fs.formula} {
+	for _, f := range []*opentype.Font{primary, fs.body, fs.emoji, fs.symbols} {
 		if f != nil {
 			if id, e := f.GlyphIndex(nil, r); e == nil && id != 0 {
 				return f, r
@@ -118,7 +118,7 @@ func (l *layout) pick(r rune, s style) (*opentype.Font, rune) {
 		l.missing[r] = true
 		l.issue(fmt.Errorf("missing glyph %U; specify a font covering the text", r))
 	}
-	return fs.formula, '?'
+	return fs.symbols, '?'
 }
 
 // textBox shares the baseline across fallback fonts and measures whole runs

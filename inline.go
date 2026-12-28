@@ -203,8 +203,8 @@ func (p *flow) inline(parent ast.Node, base style) {
 				p.inline(v, s)
 				p.add("]", s)
 			}
-		case *mathNode:
-			p.math(v, s)
+		case *extensionNode:
+			p.extension(v, s)
 		default:
 			p.inline(v, s)
 		}

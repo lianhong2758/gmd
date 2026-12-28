@@ -70,6 +70,8 @@ func (d *Document) Draw(c Canvas) error {
 	for _, o := range d.ops {
 		var err error
 		switch {
+		case o.points != nil:
+			err = paintPolygon(c, o.points, o.ink, image.Rectangle{Max: d.Size()})
 		case o.img != nil:
 			err = c.DrawImage(ImageOp{o.x, o.y, o.w, o.h, o.img})
 		case o.text != "":

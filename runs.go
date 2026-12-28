@@ -15,7 +15,7 @@ import (
 type measureKey struct {
 	text          string
 	size          float64
-	mono, formula bool
+	mono, symbols bool
 }
 
 type metric struct {
@@ -29,7 +29,7 @@ type metric struct {
 //
 // 片段包含多种字体或替代字符时，改用通用的 textBox 流程。
 func (l *layout) measure(text string, s style) (metric, bool) {
-	k := measureKey{text, s.size, s.mono, s.formula}
+	k := measureKey{text, s.size, s.mono, s.symbols}
 	if m, ok := l.measures[k]; ok {
 		return m, true
 	}

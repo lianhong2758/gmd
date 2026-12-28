@@ -1,143 +1,19 @@
-package gmd
+package latex
 
 import (
-	"bytes"
 	"fmt"
 	"strings"
 	"unicode"
 
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/parser"
-	"github.com/yuin/goldmark/text"
-	"golang.org/x/image/font"
+	"github.com/lianhong2758/gmd"
 )
-
-// Goldmark sees math as an opaque inline node, so underscores and asterisks
-// inside TeX are not interpreted as Markdown emphasis.
-//
-// 将公式整体交给数学解析器，避免 Goldmark 把 TeX 中的下划线和星号当作强调标记。
-type mathNode struct {
-	ast.BaseInline
-	expr     string
-	display  bool
-	measured *box // only set by the table width pass / 仅在估算表格列宽时设置
-}
-
-var kindMath = ast.NewNodeKind("Math")
-
-func (*mathNode) Kind() ast.NodeKind { return kindMath }
-
-func (n *mathNode) Dump(src []byte, level int) {
-	ast.DumpHelper(n, src, level, map[string]string{"expr": n.expr}, nil)
-}
-
-type mathParser struct{}
-
-func (mathParser) Trigger() []byte { return []byte{'$', '\\'} }
-
-func (mathParser) Parse(_ ast.Node, r text.Reader, _ parser.Context) ast.Node {
-	line, _ := r.PeekLine()
-	end := "$"
-	display := false
-	switch {
-	case bytes.HasPrefix(line, []byte("$$")):
-		end = "$$"
-		display = true
-	case bytes.HasPrefix(line, []byte(`\[`)):
-		end = `\]`
-		display = true
-	case bytes.HasPrefix(line, []byte(`\(`)):
-		end = `\)`
-	case len(line) < 2 || line[0] != '$' || line[1] == ' ' || line[1] == '\n':
-		return nil
-	}
-	ln, pos := r.Position()
-	r.Advance(len(end))
-	var b strings.Builder
-	for b.Len() < 16384 {
-		line, _ = r.PeekLine()
-		if len(line) == 0 {
-			break
-		}
-		for i := 0; i < len(line); i++ {
-			if bytes.HasPrefix(line[i:], []byte(end)) {
-				if end == "$" && (i == 0 || line[i-1] == ' ' || i+1 < len(line) && line[i+1] >= '0' && line[i+1] <= '9') {
-					continue
-				}
-				b.Write(line[:i])
-				r.Advance(i + len(end))
-				return &mathNode{expr: strings.TrimSpace(b.String()), display: display}
-			}
-			if line[i] == '\\' {
-				i++
-			}
-		}
-		if !display {
-			break
-		}
-		b.Write(line)
-		r.AdvanceLine()
-	}
-	r.SetPosition(ln, pos)
-	return nil
-}
-
-func (p *flow) math(n *mathNode, s style) {
-	z := s.size
-	if n.display {
-		z *= 1.24
-	}
-	var b box
-	if n.measured != nil {
-		b = *n.measured
-	} else {
-		b = p.formula(n.expr, n.display, z)
-		if p.probe != nil {
-			measured := b
-			n.measured = &measured
-		}
-	}
-	if b.w <= 0 {
-		if p.err == nil {
-			p.codeSpan(strings.ReplaceAll(n.expr, "\n", " "), s)
-		}
-		return
-	}
-	if b.w > p.result.w {
-		b.scale(p.result.w / b.w)
-	}
-	padded := box{w: b.w, base: b.base + z*.12, h: b.h + z*.24}
-	padded.place(b, 0, z*.12)
-	b = padded
-	if n.display {
-		p.display(b)
-	} else {
-		p.put(b)
-	}
-}
-
-func (p *flow) formula(expr string, display bool, z float64) box {
-	m := texParser{layout: p.layout, input: []rune(strings.TrimSpace(expr)), display: display}
-	if len(m.input) > 4096 {
-		m.bad("expression too long")
-	}
-	b := m.sequence(z, endInput)
-	if m.problem != nil || b.w <= 0 {
-		if m.problem == nil {
-			m.bad("empty expression")
-		}
-		p.issue(fmt.Errorf("formula %.80q: %w", expr, m.problem))
-		return box{}
-	}
-	return b
-}
 
 // A small TeX math grammar. Each production returns a box with a baseline;
 // unsupported macros are reported instead of silently dropping content.
 //
 // 只解析 TeX 数学语法的子集。每条语法规则生成带基线的排版盒，遇到不支持的宏会报错而非丢弃内容。
 type texParser struct {
-	*layout
+	*gmd.RenderContext
 	input    []rune
 	i, depth int
 	display  bool
@@ -211,18 +87,18 @@ func (m *texParser) sequence(z float64, stop terminator) box {
 			m.i++
 			script := m.atom(z * .7)
 			if op == '^' {
-				if sup.w != 0 {
+				if sup.Width != 0 {
 					return m.bad("double superscript")
 				}
 				sup = script
 			} else {
-				if sub.w != 0 {
+				if sub.Width != 0 {
 					return m.bad("double subscript")
 				}
 				sub = script
 			}
 		}
-		if sup.w+sub.w > 0 {
+		if sup.Width+sub.Width > 0 {
 			limits := m.display && (name == `\sum` || name == `\prod` || name == `\lim`)
 			atom = scripts(atom, sup, sub, z, limits)
 		}
@@ -235,13 +111,13 @@ func horizontal(parts ...box) box {
 	var b box
 	var down float64
 	for _, a := range parts {
-		b.base = max(b.base, a.base)
-		down = max(down, a.h-a.base)
+		b.Baseline = max(b.Baseline, a.Baseline)
+		down = max(down, a.Height-a.Baseline)
 	}
-	b.h = b.base + down
+	b.Height = b.Baseline + down
 	for _, a := range parts {
-		b.place(a, b.w, b.base-a.base)
-		b.w += a.w
+		b.Place(a, b.Width, b.Baseline-a.Baseline)
+		b.Width += a.Width
 	}
 	return b
 }
@@ -309,7 +185,7 @@ func (m *texParser) atom(z float64) box {
 		}
 		top := m.atom(k * z)
 		bottom := m.atom(k * z)
-		return fraction(top, bottom, z, m.theme.Math)
+		return fraction(top, bottom, z, m.Theme.Math)
 	case "sqrt":
 		var index box
 		if m.peek() == '[' {
@@ -326,7 +202,7 @@ func (m *texParser) atom(z float64) box {
 		}
 		return m.radical(m.atom(z), index, z)
 	case "text", "mathrm", "operatorname", "mathbf", "mathit":
-		return m.textBox(m.literal(), style{size: z, ink: m.theme.Math, formula: true, bold: name == "mathbf", italic: name == "mathit"})
+		return *m.TextBox(m.literal(), gmd.TextStyle{Size: z, Color: m.Theme.Math, Symbols: true, Bold: name == "mathbf", Italic: name == "mathit"})
 	case "overline", "bar", "underline", "vec", "hat":
 		return m.accent(name, m.atom(z), z)
 	case "begin":
@@ -349,15 +225,15 @@ func (m *texParser) atom(z float64) box {
 	case "displaystyle", "limits":
 		return box{}
 	case "sin", "cos", "tan", "cot", "exp", "log", "ln", "lim", "max", "min", "det", "arctan":
-		return horizontal(m.glyph(name, z, false), box{w: .12 * z})
+		return horizontal(m.glyph(name, z, false), box{Width: .12 * z})
 	case "quad":
-		return box{w: z}
+		return box{Width: z}
 	case "qquad":
-		return box{w: 2 * z}
+		return box{Width: 2 * z}
 	case ",", ";", ":", " ":
-		return box{w: .2 * z}
+		return box{Width: .2 * z}
 	case "!":
-		return box{w: -.1 * z}
+		return box{Width: -.1 * z}
 	case "{", "}", "%", "#", "$", "_", "&", "|":
 		return m.glyph(name, z, false)
 	}
@@ -373,7 +249,7 @@ func (m *texParser) atom(z float64) box {
 func (m *texParser) symbol(str string, z float64, italic bool) box {
 	a := m.glyph(str, z, italic)
 	if strings.Contains("=+−<>≈≠≤≥∈→⇒±×÷·∝∼∩∪", str) {
-		gap := box{w: z * .15}
+		gap := box{Width: z * .15}
 		return horizontal(gap, a, gap)
 	}
 	return a
@@ -383,20 +259,9 @@ func (m *texParser) symbol(str string, z float64, italic bool) box {
 //
 // 按字形实际绘制范围计算公式高度，避免数学字体较大的上升高度撑高整行。
 func (m *texParser) glyph(str string, z float64, italic bool) box {
-	a := m.textBox(str, style{size: z, ink: m.theme.Math, formula: true, italic: italic})
-	var up, down float64
-	for _, op := range a.ops {
-		bb, _ := font.BoundString(op.face.get(m.faces), op.text)
-		up = max(up, -float64(bb.Min.Y)/64)
-		down = max(down, float64(bb.Max.Y)/64)
-	}
-	a.h = up + down
-	a.base = up
-	for i := range a.ops {
-		a.ops[i].y = up
-	}
+	a := m.TextBox(str, gmd.TextStyle{Size: z, Color: m.Theme.Math, Symbols: true, Italic: italic, InkBounds: true})
 	if italic {
-		a.w += .06 * z
+		a.Width += .06 * z
 	}
-	return a
+	return *a
 }

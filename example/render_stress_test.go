@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/latex"
 )
 
 // TestRenderStress measures layout and bitmap drawing without encoding or disk output.
@@ -23,7 +24,7 @@ func TestRenderStress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := gmd.New(gmd.Options{Width: width, Strict: true})
+	r, err := gmd.New(gmd.Options{Extensions: []gmd.Extension{latex.New()}, Width: width, Strict: true})
 	if err != nil {
 		t.Fatal(err)
 	}

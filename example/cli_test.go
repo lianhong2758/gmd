@@ -15,6 +15,20 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
+func TestCLIFlowchart(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "flow.svg")
+	if err := cli.Run([]string{"-in", "flowchart.md", "-out", out}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(data, []byte("<polygon")) || bytes.Contains(data, []byte("MERMAID")) {
+		t.Fatal("expected rendered flowcharts")
+	}
+}
+
 func TestCLI(t *testing.T) {
 	dir := t.TempDir()
 	input := filepath.Join(dir, "demo.md")

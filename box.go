@@ -3,6 +3,7 @@ package gmd
 import "image"
 
 type operation struct {
+	points             []Point
 	x, y, w, h, radius float64
 	ink, text          string
 	face               faceKey
@@ -71,6 +72,13 @@ func (b *box) flatten(dst []operation, x, y, k float64) []operation {
 			break
 		}
 		o := b.ops[i]
+		if o.points != nil {
+			pts := make([]Point, len(o.points))
+			for i, p := range o.points {
+				pts[i] = Point{x + k*p.X, y + k*p.Y}
+			}
+			o.points = pts
+		}
 		o.x = x + k*o.x
 		o.y = y + k*o.y
 		o.w *= k

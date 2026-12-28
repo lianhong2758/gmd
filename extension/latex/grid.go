@@ -1,4 +1,4 @@
-package gmd
+package latex
 
 func (m *texParser) delimiter(z float64) box {
 	if m.peek() == '.' {
@@ -10,9 +10,9 @@ func (m *texParser) delimiter(z float64) box {
 
 func surround(left, inner, right box) box {
 	fit := func(b box) box {
-		if b.h > 0 && inner.h > b.h {
-			b.scale(inner.h / b.h)
-			b.base = inner.base
+		if b.Height > 0 && inner.Height > b.Height {
+			b.Scale(inner.Height / b.Height)
+			b.Baseline = inner.Baseline
 		}
 		return b
 	}
@@ -37,7 +37,7 @@ func (m *texParser) environment(name string, z float64) box {
 		if col == len(widths) {
 			widths = append(widths, 0)
 		}
-		widths[col] = max(widths[col], cell.w)
+		widths[col] = max(widths[col], cell.Width)
 		row = append(row, cell)
 		switch {
 		case m.at("&"):
@@ -66,33 +66,33 @@ func (m *texParser) grid(rows [][]box, widths []float64, name string, fences [2]
 	if aligned {
 		gap = .12 * z
 	}
-	b := box{w: gap * float64(len(widths)-1)}
+	b := box{Width: gap * float64(len(widths)-1)}
 	for _, w := range widths {
-		b.w += w
+		b.Width += w
 	}
 	for i, row := range rows {
 		if i > 0 {
-			b.h += .35 * z
+			b.Height += .35 * z
 		}
 		var up, down float64
 		for _, a := range row {
-			up = max(up, a.base)
-			down = max(down, a.h-a.base)
+			up = max(up, a.Baseline)
+			down = max(down, a.Height-a.Baseline)
 		}
 		x := 0.
 		for j, a := range row {
-			dx := (widths[j] - a.w) / 2
+			dx := (widths[j] - a.Width) / 2
 			if name == "cases" || aligned {
 				dx = 0
 				if aligned && j%2 == 0 {
-					dx = widths[j] - a.w
+					dx = widths[j] - a.Width
 				}
 			}
-			b.place(a, x+dx, b.h+up-a.base)
+			b.Place(a, x+dx, b.Height+up-a.Baseline)
 			x += widths[j] + gap
 		}
-		b.h += up + down
+		b.Height += up + down
 	}
-	b.base = b.h/2 + z*.25
+	b.Baseline = b.Height/2 + z*.25
 	return surround(m.glyph(fences[0], z, false), b, m.glyph(fences[1], z, false))
 }

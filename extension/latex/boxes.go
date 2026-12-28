@@ -1,4 +1,6 @@
-package gmd
+package latex
+
+import "github.com/lianhong2758/gmd"
 
 var symbols = map[string]string{
 	"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ϵ", "varepsilon": "ε", "zeta": "ζ", "eta": "η", "theta": "θ", "vartheta": "ϑ", "iota": "ι", "kappa": "κ", "lambda": "λ", "mu": "μ", "nu": "ν", "xi": "ξ", "pi": "π", "rho": "ρ", "sigma": "σ", "tau": "τ", "upsilon": "υ", "phi": "ϕ", "varphi": "φ", "chi": "χ", "psi": "ψ", "omega": "ω",
@@ -9,12 +11,12 @@ var symbols = map[string]string{
 func fraction(top, bottom box, z float64, ink string) box {
 	gap := z * .16
 	line := z * .055
-	w := max(top.w, bottom.w) + .32*z
-	axis := top.h + gap
-	b := box{w: w, h: axis + line + gap + bottom.h, base: axis + line/2 + .27*z}
-	b.place(top, (w-top.w)/2, 0)
-	b.rect(0, axis, w, line, 0, ink)
-	b.place(bottom, (w-bottom.w)/2, axis+line+gap)
+	w := max(top.Width, bottom.Width) + .32*z
+	axis := top.Height + gap
+	b := box{Width: w, Height: axis + line + gap + bottom.Height, Baseline: axis + line/2 + .27*z}
+	b.Place(top, (w-top.Width)/2, 0)
+	b.DrawRect(gmd.Rect{X: 0, Y: axis, Width: w, Height: line, Color: ink})
+	b.Place(bottom, (w-bottom.Width)/2, axis+line+gap)
 	return b
 }
 
@@ -26,54 +28,54 @@ func scripts(a, up, down box, z float64, limits bool) box {
 	if limits {
 		gap := .12 * z
 		top, bottom := 0., 0.
-		if up.w > 0 {
-			top = up.h + gap
+		if up.Width > 0 {
+			top = up.Height + gap
 		}
-		if down.w > 0 {
-			bottom = down.h + gap
+		if down.Width > 0 {
+			bottom = down.Height + gap
 		}
-		w := max(a.w, up.w, down.w)
-		b := box{w: w, h: top + a.h + bottom, base: top + a.base}
-		b.place(up, (w-up.w)/2, 0)
-		b.place(a, (w-a.w)/2, top)
-		b.place(down, (w-down.w)/2, top+a.h+gap)
+		w := max(a.Width, up.Width, down.Width)
+		b := box{Width: w, Height: top + a.Height + bottom, Baseline: top + a.Baseline}
+		b.Place(up, (w-up.Width)/2, 0)
+		b.Place(a, (w-a.Width)/2, top)
+		b.Place(down, (w-down.Width)/2, top+a.Height+gap)
 		return b
 	}
-	rise := max(.46*z, a.base-.23*z)
-	drop := max(.24*z, a.h-a.base+.1*z)
-	if up.h > 0 && down.h > 0 {
-		drop = max(drop, up.h-up.base-rise+down.base+.1*z)
+	rise := max(.46*z, a.Baseline-.23*z)
+	drop := max(.24*z, a.Height-a.Baseline+.1*z)
+	if up.Height > 0 && down.Height > 0 {
+		drop = max(drop, up.Height-up.Baseline-rise+down.Baseline+.1*z)
 	}
-	base := a.base
-	desc := a.h - a.base
-	if up.h > 0 {
-		base = max(base, up.base+rise)
+	base := a.Baseline
+	desc := a.Height - a.Baseline
+	if up.Height > 0 {
+		base = max(base, up.Baseline+rise)
 	}
-	if down.h > 0 {
-		desc = max(desc, down.h-down.base+drop)
+	if down.Height > 0 {
+		desc = max(desc, down.Height-down.Baseline+drop)
 	}
-	b := box{w: a.w + max(up.w, down.w) + .08*z, base: base, h: base + desc}
-	b.place(a, 0, base-a.base)
-	b.place(up, a.w, base-rise-up.base)
-	b.place(down, a.w, base+drop-down.base)
+	b := box{Width: a.Width + max(up.Width, down.Width) + .08*z, Baseline: base, Height: base + desc}
+	b.Place(a, 0, base-a.Baseline)
+	b.Place(up, a.Width, base-rise-up.Baseline)
+	b.Place(down, a.Width, base+drop-down.Baseline)
 	return b
 }
 
 func (m *texParser) radical(a, index box, z float64) box {
 	gap := .13 * z
 	r := m.glyph("√", z, false)
-	h := max(z, a.h+2*gap)
-	if r.h > 0 {
-		r.scale(h / r.h)
+	h := max(z, a.Height+2*gap)
+	if r.Height > 0 {
+		r.Scale(h / r.Height)
 	}
-	dx := max(0, index.w-r.w*.46)
-	x := dx + r.w
-	top := h - a.h - gap
-	b := box{w: x + a.w + gap, h: h, base: top + a.base}
-	b.place(index, 0, .15*h-index.h*.25)
-	b.place(r, dx, 0)
-	b.rect(x-.12*r.w, 0, a.w+gap+.12*r.w, .055*z, 0, m.theme.Math)
-	b.place(a, x, top)
+	dx := max(0, index.Width-r.Width*.46)
+	x := dx + r.Width
+	top := h - a.Height - gap
+	b := box{Width: x + a.Width + gap, Height: h, Baseline: top + a.Baseline}
+	b.Place(index, 0, .15*h-index.Height*.25)
+	b.Place(r, dx, 0)
+	b.DrawRect(gmd.Rect{X: x - .12*r.Width, Y: 0, Width: a.Width + gap + .12*r.Width, Height: .055 * z, Color: m.Theme.Math})
+	b.Place(a, x, top)
 	return b
 }
 
@@ -84,21 +86,21 @@ func (m *texParser) accent(name string, a box, z float64) box {
 			str = "^"
 		}
 		mark := m.glyph(str, z*.68, false)
-		y := mark.h + z*.09
-		w := max(mark.w, a.w)
-		b := box{w: w, h: y + a.h, base: y + a.base}
-		b.place(mark, (w-mark.w)/2, 0)
-		b.place(a, (w-a.w)/2, y)
+		y := mark.Height + z*.09
+		w := max(mark.Width, a.Width)
+		b := box{Width: w, Height: y + a.Height, Baseline: y + a.Baseline}
+		b.Place(mark, (w-mark.Width)/2, 0)
+		b.Place(a, (w-a.Width)/2, y)
 		return b
 	}
 	gap := z * .16
 	top, line := gap, 0.
 	if name == "underline" {
 		top = 0
-		line = a.h + gap*.6
+		line = a.Height + gap*.6
 	}
-	b := box{w: a.w, h: a.h + gap, base: a.base + top}
-	b.place(a, 0, top)
-	b.rect(0, line, a.w, z*.05, 0, m.theme.Math)
+	b := box{Width: a.Width, Height: a.Height + gap, Baseline: a.Baseline + top}
+	b.Place(a, 0, top)
+	b.DrawRect(gmd.Rect{X: 0, Y: line, Width: a.Width, Height: z * .05, Color: m.Theme.Math})
 	return b
 }
