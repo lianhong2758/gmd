@@ -6,7 +6,7 @@ import (
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
-	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/lianhong2758/gmd/internal/highlight"
 )
 
 func (l *layout) code(src, lang string, w float64) box {
@@ -25,7 +25,7 @@ func (l *layout) code(src, lang string, w float64) box {
 			// 先对整个代码块分词再折行，保留跨行字符串和注释的高亮样式。
 			iter, err := chroma.Coalesce(lexer).Tokenise(nil, src)
 			if err == nil {
-				palette := styles.Get(t.Highlight)
+				palette := highlight.Get(t.Highlight)
 				highlighted = true
 				for tok := iter(); tok != chroma.EOF && l.err == nil; tok = iter() {
 					st := s

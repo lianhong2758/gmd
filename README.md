@@ -31,7 +31,7 @@ go run ./cmd -in example/report.md -width 850 -theme example/ocean.json -out out
 
 ## 主题与 JSON
 
-内置主题只有 `white`（纯白）、`github`（GitHub 深色）和 `vscode`（VS Code 深色）。自定义主题可用 `Base` 继承预设，只写需要修改的字段。例如，下面的配置摘自 [example/ocean.json](example/ocean.json)：
+内置主题只有 `white`（纯白背景、中性灰配色）、`github`（GitHub 深色 Markdown）和 `vscode`（VS Code Dark+ 风格）。自定义主题可用 `Base` 继承预设，只写需要修改的字段。例如，下面的配置摘自 [example/ocean.json](example/ocean.json)：
 
 ```json
 {
@@ -44,7 +44,7 @@ go run ./cmd -in example/report.md -width 850 -theme example/ocean.json -out out
 
 - 命令行用 `-theme example/ocean.json`；Go 用 `gmd.LoadTheme(path)` 读文件或 `gmd.ParseTheme(data)` 解析 JSON 字节。
 - 合并顺序为 `Base`（默认 `white`）→ 旧版扁平字段 → 分组字段，与键的书写顺序无关。支持 [Page、Typography、Quote、Code、Table](theme/sections.go) 五组，未知字段会报错。
-- 颜色用 `#RRGGBB`，尺寸用像素，行高和标题字号用倍率。`Code.Highlight` 选择 Chroma 高亮样式，设为 `none` 可关闭高亮；代码块底色由 `Code.Fill` 控制。
+- 颜色用 `#RRGGBB`，尺寸用像素，行高和标题字号用倍率。`Code.Highlight` 可选择 Chroma 自带样式或内置的 `vscode-dark-plus`，设为 `none` 可关闭高亮；代码块底色由 `Code.Fill` 控制。
 
 ## 在 Go 中复用排版结果
 

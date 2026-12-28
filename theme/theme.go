@@ -8,7 +8,7 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/lianhong2758/gmd/internal/highlight"
 )
 
 // Theme uses pixels, line-height multipliers and opaque #RRGGBB colors.
@@ -53,7 +53,7 @@ func (t Theme) Validate() error {
 			return fmt.Errorf("invalid heading scale")
 		}
 	}
-	if t.Highlight != "none" && (styles.Get(t.Highlight) == nil || styles.Get(t.Highlight).Name != t.Highlight) {
+	if t.Highlight != "none" && highlight.Get(t.Highlight) == nil {
 		return fmt.Errorf("unknown highlight style %q", t.Highlight)
 	}
 	return nil

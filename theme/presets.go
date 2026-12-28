@@ -23,53 +23,68 @@ var builtinThemeConfigs = map[string]Theme{
 	White: {
 		Highlight:      "github",
 		BaseLineHeight: 1.55,
-		Radius:         14,
+		Radius:         6,
+		QuoteBarWidth:  4,
+		QuotePaddingY:  12,
+		HeadingScale:   [6]float64{1.8, 1.55, 1.35, 1.2, 1.1, 1},
 		Background:     "#ffffff",
-		Text:           "#0f172a",
-		MutedText:      "#475569",
-		Link:           "#2563eb",
-		Rule:           "#cbd5e1",
-		QuoteBar:       "#94a3b8",
-		QuoteFill:      "#f1f5f9",
-		CodeFill:       "#f6f8fa",
-		CodeText:       "#24292f",
-		CodeLabel:      "#57606a",
-		InlineCode:     "#e2e8f0",
-		InlineText:     "#0f172a",
+		Text:           "#202020",
+		MutedText:      "#606060",
+		Link:           "#1565c0",
+		Rule:           "#d8d8d8",
+		QuoteBar:       "#a8a8a8",
+		QuoteFill:      "#f8f8f8",
+		CodeFill:       "#f6f6f6",
+		CodeText:       "#242424",
+		CodeLabel:      "#606060",
+		InlineCode:     "#efefef",
+		InlineText:     "#242424",
+		TableHeader:    "#f1f1f1",
+		TableStripe:    "#fafafa",
 	},
 	GitHub: {
 		Highlight:      "github-dark",
-		BaseLineHeight: 1.55,
-		Radius:         12,
+		BaseLineHeight: 1.5,
+		Radius:         6,
+		QuoteBarWidth:  5,
+		QuotePaddingY:  0,
+		HeadingScale:   [6]float64{2, 1.5, 1.25, 1, .875, .85},
 		Background:     "#0d1117",
-		Text:           "#e6edf3",
-		MutedText:      "#8b949e",
-		Link:           "#58a6ff",
-		Rule:           "#30363d",
-		QuoteBar:       "#3fb950",
-		QuoteFill:      "#161b22",
-		CodeFill:       "#161b22",
-		CodeText:       "#e6edf3",
-		CodeLabel:      "#8b949e",
-		InlineCode:     "#2d333b",
-		InlineText:     "#e6edf3",
+		Text:           "#f0f6fc",
+		MutedText:      "#9198a1",
+		Link:           "#4493f8",
+		Rule:           "#3d444d",
+		QuoteBar:       "#3d444d",
+		QuoteFill:      "#0d1117",
+		CodeFill:       "#151b23",
+		CodeText:       "#f0f6fc",
+		CodeLabel:      "#9198a1",
+		InlineCode:     "#262c36",
+		InlineText:     "#f0f6fc",
+		TableHeader:    "#0d1117",
+		TableStripe:    "#151b23",
 	},
 	VSCode: {
-		Highlight:      "github-dark",
-		BaseLineHeight: 1.55,
-		Radius:         12,
-		Background:     "#23272e",
-		Text:           "#abb2bf",
-		MutedText:      "#abb2bf",
-		Link:           "#61afef",
-		Rule:           "#3e4452",
-		QuoteBar:       "#4b5362",
-		QuoteFill:      "#2e3440",
-		CodeFill:       "#31363f",
-		CodeText:       "#abb2bf",
-		CodeLabel:      "#d19a66",
-		InlineCode:     "#3a3f4b",
-		InlineText:     "#ffffff",
+		Highlight:      "vscode-dark-plus",
+		BaseLineHeight: 1.6,
+		Radius:         3,
+		QuoteBarWidth:  5,
+		QuotePaddingY:  8,
+		HeadingScale:   [6]float64{2, 1.5, 1.17, 1, .83, .75},
+		Background:     "#1e1e1e",
+		Text:           "#cccccc",
+		MutedText:      "#9d9d9d",
+		Link:           "#3794ff",
+		Rule:           "#454545",
+		QuoteBar:       "#007acc",
+		QuoteFill:      "#222222",
+		CodeFill:       "#252526",
+		CodeText:       "#d4d4d4",
+		CodeLabel:      "#aaaaaa",
+		InlineCode:     "#303030",
+		InlineText:     "#ce9178",
+		TableHeader:    "#2d2d2d",
+		TableStripe:    "#232323",
 	},
 }
 
@@ -96,8 +111,6 @@ func Preset(name string) (Theme, error) {
 	t.ListItemGap = 8
 	t.ListIndent = 34
 	t.QuotePaddingX = 18
-	t.QuotePaddingY = 14
-	t.QuoteBarWidth = 5
 	t.CodePaddingX = 20
 	t.CodePaddingY = 18
 	t.InlineCodePaddingX = 5
@@ -105,9 +118,6 @@ func Preset(name string) (Theme, error) {
 	t.CellPadding = 11
 	t.BaseFontSize = 22
 	t.CodeLineHeight = 1.48
-	t.HeadingScale = [6]float64{1.8, 1.55, 1.35, 1.2, 1.1, 1}
-	t.TableHeader = t.InlineCode
-	t.TableStripe = t.QuoteFill
 	t.TableBorder = t.Rule
 	t.Math = t.Text
 	return t, nil

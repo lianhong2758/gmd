@@ -335,3 +335,24 @@ func TestOutputAndFallback(t *testing.T) {
 		t.Fatal("unknown format")
 	}
 }
+
+func TestBuiltinCodeColors(t *testing.T) {
+	for _, tc := range []struct{ name, keyword, number string }{
+		{ThemeWhite, "#cf222e", "#0550ae"},
+		{ThemeGitHub, "#ff7b72", "#a5d6ff"},
+		{ThemeVSCode, "#569cd6", "#b5cea8"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			th, err := Preset(tc.name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := document(t, renderer(t, Options{Theme: &th}), "```go\nreturn 42\n```")
+			for word, want := range map[string]string{"return": tc.keyword, "42": tc.number} {
+				if got := find(t, d, word).ink; got != want {
+					t.Errorf("%s color = %s, want %s", word, got, want)
+				}
+			}
+		})
+	}
+}

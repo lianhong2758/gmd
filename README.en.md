@@ -31,7 +31,7 @@ The first command renders the [embedded sample](example/sample.md) to `output/ma
 
 ## Themes and JSON
 
-The three built-in themes are `white` (plain white), `github` (GitHub dark), and `vscode` (VS Code dark). To customize a theme, choose a `Base` and specify only the fields you want to change. This excerpt comes from [example/ocean.json](example/ocean.json):
+The three built-in themes are `white` (pure white with neutral grays), `github` (GitHub dark Markdown), and `vscode` (VS Code Dark+). To customize a theme, choose a `Base` and specify only the fields you want to change. This excerpt comes from [example/ocean.json](example/ocean.json):
 
 ```json
 {
@@ -44,7 +44,7 @@ The three built-in themes are `white` (plain white), `github` (GitHub dark), and
 
 - Pass `-theme example/ocean.json` on the command line. In Go, use `gmd.LoadTheme(path)` for a file or `gmd.ParseTheme(data)` for JSON bytes.
 - Settings apply in this order: `Base` (default `white`), legacy flat fields, then grouped fields. JSON key order does not matter. The five [groups](theme/sections.go) are `Page`, `Typography`, `Quote`, `Code`, and `Table`. Unknown fields return an error.
-- Use `#RRGGBB` for colors, pixels for dimensions, and multipliers for line heights and heading sizes. `Code.Highlight` selects a Chroma style or `none` to disable highlighting. `Code.Fill` controls the code block background independently.
+- Use `#RRGGBB` for colors, pixels for dimensions, and multipliers for line heights and heading sizes. `Code.Highlight` accepts a Chroma style, the bundled `vscode-dark-plus` palette, or `none` to disable highlighting. `Code.Fill` controls the code block background independently.
 
 ## Reuse a layout in Go
 
