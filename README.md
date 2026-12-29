@@ -174,6 +174,10 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 | --- | --- |
 | 图片 | PNG、JPEG、GIF 首帧、WebP；独占段落时居中，超宽等比缩小，不放大小图 |
 | GFM 表格 | 支持左、中、右对齐和单元格换行，不支持合并单元格 |
+| [定义列表](example/lists.md) | 术语独占一行，下一行以 `: ` 开头写释义。术语加粗，释义缩进，支持多条释义和多段正文 |
+| [任务列表](example/lists.md) | `- [ ]`、`- [x]` 和 `- [X]` 显示为静态矢量复选框。支持嵌套，有序任务保留编号 |
+| [GitHub Alerts](example/alerts_footnotes.md) | 顶层引用首行单独写 `> [!NOTE]`，后续引用行写正文。支持 NOTE、TIP、IMPORTANT、WARNING、CAUTION |
+| [脚注](example/alerts_footnotes.md) | 用 `[^id]` 引用、`[^id]: 内容` 定义。按首次引用顺序编号，重复引用共享编号，文末列出已引用的脚注。PNG 和 SVG 均不提供回跳链接 |
 | 代码 | 按围栏语言对整个代码块分词，再按宽度折行；未指定或无法识别语言时显示等宽纯文本 |
 | 公式 | 行内用 `$...$` 或 `\(...\)`，独立公式用 `$$...$$`、`\[...\]` 或 `math`、`latex` 围栏。支持分式、根式、上下标、求和、积分、矩阵等，不执行宏包或自定义宏 |
 | SVG | 文字转为可复用的字形路径，位图以 PNG 内嵌。查看端无需原字体，文字不能直接选中复制 |

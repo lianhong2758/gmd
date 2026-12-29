@@ -39,7 +39,17 @@ func (l *layout) blocks(parent ast.Node, w float64, depth int) box {
 			p := l.newFlow(w, s.size*t.BaseLineHeight)
 			p.displayExtension(v, s)
 			b = p.finish()
+		case *ext.DefinitionList:
+			b = l.definitionList(v, w, depth)
+		case *ext.FootnoteList:
+			b = l.footnotes(v, w, depth)
 		case *ast.Blockquote:
+			if depth == 0 {
+				if alert, ok := l.alertMarker(v); ok {
+					b = l.alert(v, alert, w, depth)
+					break
+				}
+			}
 			dx := t.QuotePaddingX + t.QuoteBarWidth
 			child := l.blocks(v, w-dx-t.QuotePaddingX, depth+1)
 			b.h = child.h + 2*t.QuotePaddingY
@@ -47,35 +57,7 @@ func (l *layout) blocks(parent ast.Node, w float64, depth int) box {
 			b.rect(0, 0, t.QuoteBarWidth, b.h, t.QuoteBarWidth/2, t.QuoteBar)
 			b.place(child, dx, t.QuotePaddingY)
 		case *ast.List:
-			marker := func(i int) string {
-				if v.IsOrdered() {
-					return fmt.Sprintf("%d%c", v.Start+i, v.Marker)
-				}
-				return "•"
-			}
-			s.ink = t.Link
-			s.bold = true
-			indent := max(t.ListIndent, l.textBox(marker(n.ChildCount()-1), s).w+s.size*.45)
-			i := 0
-			for item := n.FirstChild(); item != nil && l.err == nil; item = item.NextSibling() {
-				if i > 0 {
-					b.h += t.ListItemGap
-					if !v.IsTight {
-						b.h += t.ParagraphGap / 2
-					}
-				}
-				mark := l.textBox(marker(i), s)
-				child := l.blocks(item, w-indent, depth+1)
-				y := (s.size*t.BaseLineHeight - mark.h) / 2
-				if child.base > 0 {
-					y = max(0, child.base-mark.base)
-				}
-				b.place(mark, 0, b.h+y)
-				b.place(child, indent, b.h)
-				b.h += max(s.size*t.BaseLineHeight, child.h)
-				i++
-				l.checkHeight(b.h)
-			}
+			b = l.list(v, w, depth)
 		case *ast.ThematicBreak:
 			b.h = 2
 			b.rect(0, 0, w, b.h, 0, t.Rule)

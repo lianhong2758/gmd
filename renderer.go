@@ -108,7 +108,7 @@ func New(o Options) (*Renderer, error) {
 	if err != nil {
 		return nil, err
 	}
-	opts := []goldmark.Option{goldmark.WithExtensions(extension.GFM)}
+	opts := []goldmark.Option{goldmark.WithExtensions(extension.GFM, extension.Footnote, extension.DefinitionList)}
 	if len(exts.rules) > 0 {
 		opts = append(opts, goldmark.WithParserOptions(
 			parser.WithInlineParsers(util.Prioritized(exts, 140)),

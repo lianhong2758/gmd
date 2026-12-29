@@ -182,12 +182,15 @@ func (p *flow) inline(parent ast.Node, base style) {
 			s.link = true
 			s.ink = p.theme.Link
 			p.add(string(v.Label(p.src)), s)
+		case *ext.FootnoteLink:
+			p.footnoteRef(v.Index, s)
+		case *ext.FootnoteBacklink:
+			// Static output uses matching reference numbers instead of navigation links.
+			continue
 		case *ext.TaskCheckBox:
-			if v.IsChecked {
-				p.add("[x] ", s)
-			} else {
-				p.add("[ ] ", s)
-			}
+			// Rendered in the list gutter so wrapped lines align with the label.
+			// 复选框由列表统一绘制，确保换行后的文字与首行对齐。
+			continue
 		case *ast.Image:
 			src := string(util.UnescapePunctuations(v.Destination))
 			b, ok := p.picture(src, p.result.w)
