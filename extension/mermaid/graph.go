@@ -1,45 +1,30 @@
 package mermaid
 
 type graph struct {
-	dir       string
-	hasGroups bool
-	tree      bool
-	owner     *node
-	root      *graph
-	styles    map[string]paint
-	classes   map[string][]string
-	rules     map[string]paint
-	warn      func(error)
-	nodes     []*node
-	index     map[string]*node
-	edges     []*edge
+	dir   string
+	tree  bool
+	owner *node
+	nodes []*node
+	index map[string]*node
+	edges []*edge
 }
+
+// Diagram-specific payloads are allocated only for their respective shapes.
 type node struct {
-	id                        string
-	icon                      string
-	cols                      [4]float64
-	group                     *graph
-	child                     *diagram
-	style                     paint
-	attributes, methods       []string
-	lineHeight                float64
-	rowDepth                  float64
-	outer                     bool
-	label, shape              string
-	outgoing                  []*edge
-	parents                   []*node
-	rank                      int
-	cross, along, span, depth float64
-	tw, th                    float64
+	id, label, shape string
+	group, subgraph  *graph
+	icon             string
+	style            *paint
+	class            *classMembers
+	entity           *entity
 }
+
 type edge struct {
 	from, to                 *node
 	originalFrom, originalTo *node
-	style                    paint
-	left, right              string
+	style                    *paint
+	relation                 *cardinality
 	kind, label              string
-	back                     bool
-	tw, th                   float64
 }
 
 // Class and state diagrams share the flowchart ranker and edge routing.
@@ -49,13 +34,19 @@ func (g *graph) vertex(id, shape string) *node {
 		return v
 	}
 	v := &node{id: id, group: g, shape: shape, label: id}
+	switch shape {
+	case "class":
+		v.class = &classMembers{}
+	case "er":
+		v.entity = &entity{}
+	}
 	g.index[id] = v
 	g.nodes = append(g.nodes, v)
 	return v
 }
 
-func (g *graph) link(a, z *node, kind, label string) {
+func (g *graph) link(a, z *node, kind, label string) *edge {
 	e := &edge{from: a, to: z, kind: kind, label: label}
-	a.outgoing = append(a.outgoing, e)
 	g.edges = append(g.edges, e)
+	return e
 }

@@ -5,41 +5,40 @@ import (
 	"strings"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/mermaid/internal/draw"
 )
 
-func classPort(v *node, other float64, count int) float64 {
+func classPort(v *layoutNode, other float64, count int) float64 {
 	if count < 2 {
 		return v.cross
 	}
 	return v.cross + min(v.span*.28, max(-v.span*.28, (other-v.cross)*.4))
 }
 
-func (v *node) classSize(c *gmd.RenderContext, size float64) (float64, float64) {
+func (v *layoutNode) classSize(c *gmd.RenderContext, size float64) (float64, float64) {
 	w := max(130, v.tw+32)
 	v.lineHeight = size * 1.35
-	for _, group := range [][]string{v.attributes, v.methods} {
+	for _, group := range [][]string{v.class.attributes, v.class.methods} {
 		for _, m := range group {
 			mw, mh := c.MeasureText(m, size*.85)
 			w = max(w, mw+28)
 			v.lineHeight = max(v.lineHeight, mh+4)
 		}
 	}
-	return w, v.th + 40 + float64(len(v.attributes)+len(v.methods))*v.lineHeight
+	return w, v.th + 40 + float64(len(v.class.attributes)+len(v.class.methods))*v.lineHeight
 }
 
-func (v *node) drawClass(b *gmd.Block, c *gmd.RenderContext, p point, w, h, size float64) {
+func (v *layoutNode) drawClass(b *gmd.Block, c *gmd.RenderContext, p point, w, h, size float64) {
 	t := c.Theme
 	x, y := p.X-w/2, p.Y-h/2
-	b.DrawRect(gmd.Rect{X: x, Y: y, Width: w, Height: h, Radius: 5, Color: t.Link})
-	b.DrawRect(gmd.Rect{X: x + 1.5, Y: y + 1.5, Width: w - 3, Height: h - 3, Radius: 4, Color: t.CodeFill})
+	draw.Frame(b, gmd.Rect{X: x, Y: y, Width: w, Height: h, Radius: 5, Color: t.Link}, 1.5, 4, t.CodeFill)
 	b.DrawText(p.X-v.tw/2, y+8, v.label, size, t.Link)
 	y += v.th + 16
-	for _, group := range [][]string{v.attributes, v.methods} {
+	for _, group := range [][]string{v.class.attributes, v.class.methods} {
 		b.DrawRect(gmd.Rect{X: x + 1.5, Y: y, Width: w - 3, Height: 1, Color: t.Rule})
 		y += 6
 		for _, m := range group {
-			_, mh := c.MeasureText(m, size*.85)
-			b.DrawText(x+12, y+(v.lineHeight-mh)/2, m, size*.85, t.Text)
+			draw.Label(b, c, m, x+12, y+v.lineHeight/2, size*.85, t.Text)
 			y += v.lineHeight
 		}
 		y += 6
@@ -48,7 +47,7 @@ func (v *node) drawClass(b *gmd.Block, c *gmd.RenderContext, p point, w, h, size
 
 // Orient UML markers along the first or last segment, including reverse layouts.
 // 以首尾线段的方向定位 UML 关系符号，兼容反向布局。
-func (d *diagram) classConnector(b *gmd.Block, pts []point, kind, color, background string) {
+func (d *graphLayout) classConnector(b *gmd.Block, pts []point, kind, color, background string) {
 	idx, adj := 0, 1
 	if strings.HasSuffix(kind, ">") || strings.HasSuffix(kind, "*") || strings.HasSuffix(kind, "o") {
 		idx, adj = len(pts)-1, len(pts)-2
@@ -88,5 +87,5 @@ func (d *diagram) classConnector(b *gmd.Block, pts []point, kind, color, backgro
 	if strings.Contains(kind, "..") {
 		style = "dashed"
 	}
-	d.connect(b, pts, style, color)
+	draw.Connector(b, pts, style, color, d.LineWidth, false)
 }

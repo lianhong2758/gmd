@@ -29,31 +29,29 @@ func (d *sequenceDiagram) participant(id string) int {
 }
 
 var (
-	declaration = regexp.MustCompile("^(?:participant|actor)\\s+([^\\s:,]+)(?:\\s+as\\s+(.+))?$")
-	message     = regexp.MustCompile("^([^\\s:]+?)\\s*(--?>>?)\\s*([+-]?)\\s*([^\\s:]+)\\s*:\\s*(.+)$")
-	note        = regexp.MustCompile("(?i)^note\\s+over\\s+([^\\s,:]+)(?:\\s*,\\s*([^\\s,:]+))?\\s*:\\s*(.+)$")
+	declaration = regexp.MustCompile(`^(?:participant|actor)\s+([^\s:,]+)(?:\s+as\s+(.+))?$`)
+	message     = regexp.MustCompile(`^([^\s:]+?)\s*(--?>>?)\s*([+-]?)\s*([^\s:]+)\s*:\s*(.+)$`)
+	note        = regexp.MustCompile(`(?i)^note\s+over\s+([^\s,:]+)(?:\s*,\s*([^\s,:]+))?\s*:\s*(.+)$`)
 )
 
-func parseSequence(src string) (*sequenceDiagram, error) {
+func parseSequence(lines []sourceLine) (*sequenceDiagram, error) {
 	d := &sequenceDiagram{ids: map[string]int{}}
-	var stack []string
+	var stack []sourceLine
 	header := false
 	number := 0
 	active := map[int]int{}
-	for i, line := range strings.Split(src, "\n") {
-		s := strings.TrimSpace(line)
-		if s == "" || strings.HasPrefix(s, "%%") {
-			continue
-		}
+	for _, ln := range lines {
+		s := ln.text
+
 		if !header {
 			if s != "sequenceDiagram" {
-				return nil, fmt.Errorf("expected sequenceDiagram")
+				return nil, ln.errorf("expected sequenceDiagram")
 			}
 			header = true
 			continue
 		}
 		if len(s) > 1024 {
-			return nil, fmt.Errorf("line %d too long", i+1)
+			return nil, ln.errorf("line too long")
 		}
 		key := strings.Fields(s)[0]
 		switch key {
@@ -62,22 +60,22 @@ func parseSequence(src string) (*sequenceDiagram, error) {
 			switch key {
 			case "end", "else", "and", "option":
 				if depth == 0 {
-					return nil, fmt.Errorf("line %d: unexpected %s", i+1, key)
+					return nil, ln.errorf("unexpected %s", key)
 				}
 				depth--
 				if key == "end" {
 					if s != "end" {
-						return nil, fmt.Errorf("line %d: expected end", i+1)
+						return nil, ln.errorf("expected end")
 					}
 					stack = stack[:depth]
-				} else if stack[depth] != map[string]string{"else": "alt", "and": "par", "option": "critical"}[key] {
-					return nil, fmt.Errorf("line %d: unexpected %s in %s", i+1, key, stack[depth])
+				} else if strings.Fields(stack[depth].text)[0] != map[string]string{"else": "alt", "and": "par", "option": "critical"}[key] {
+					return nil, ln.errorf("unexpected %s in %s", key, stack[depth].text)
 				}
 			default:
 				if depth >= 12 {
-					return nil, fmt.Errorf("line %d: too many nested fragments", i+1)
+					return nil, ln.errorf("too many nested fragments")
 				}
-				stack = append(stack, key)
+				stack = append(stack, ln)
 			}
 			d.events = append(d.events, event{fragment: key, depth: depth, text: s})
 		default:
@@ -112,23 +110,23 @@ func parseSequence(src string) (*sequenceDiagram, error) {
 				case "-":
 					active[a]--
 					if active[a] < 0 {
-						return nil, fmt.Errorf("line %d: inactive sender", i+1)
+						return nil, ln.errorf("inactive sender")
 					}
 				}
 				d.events = append(d.events, event{from: a, to: z, text: text, arrow: m[2], activation: m[3]})
 			default:
-				return nil, fmt.Errorf("line %d: unsupported sequence statement", i+1)
+				return nil, ln.errorf("unsupported sequence statement")
 			}
 		}
 		if len(d.labels) > 24 || len(d.events) > 256 {
-			return nil, fmt.Errorf("too many participants or messages")
+			return nil, ln.errorf("too many participants or messages")
 		}
 	}
 	if len(stack) > 0 {
-		return nil, fmt.Errorf("line %d: missing end for %s", len(strings.Split(src, "\n")), stack[len(stack)-1])
+		return nil, stack[len(stack)-1].errorf("missing end for %s", stack[len(stack)-1].text)
 	}
 	if len(d.labels) == 0 {
-		return nil, fmt.Errorf("empty sequence")
+		return nil, lines[0].errorf("empty sequence")
 	}
 	return d, nil
 }

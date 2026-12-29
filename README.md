@@ -153,6 +153,7 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 
 - 在 `mermaid` 或 `flowchart` 围栏中以 `flowchart` 或 `graph` 加方向开头。支持 `TD`、`TB`、`BT`、`LR`、`RL`，节点可写为 `A[x]`、`A(x)`、`A([x])`、`A{x}`、`A((x))`。支持 `-->`、`---`、`-.->`、条件标签、链式连接和单独一行的 `%%` 注释。
 - 可用 `mermaid.New(mermaid.Options{NodeGap: 36, RankGap: 56, FontSize: 18, LineWidth: 2})` 调整间距、字号和线宽。图形沿用主题和字体，居中并按需缩小。每图最多 64 KiB、256 个节点、512 条边。复杂回路和跨组连线可能交叉或重叠。
+- 自定义扩展可用 `diagram, err := mermaid.Parse(src)` 解析不带围栏的源码。检查错误后，在有效的扩展上下文中调用 `diagram.Render(ctx, mermaid.Options{})`。解析结果可并发复用，每次绘制使用独立上下文。用 `errors.As` 提取 `*mermaid.SyntaxError`，行号和语句起始列均从 1 开始，列按 Unicode 码点计算。
 - 流程图方向不区分大小写。支持嵌套的 `subgraph id[标题]`、组内 `direction LR`、`A & B --> C & D`、`==>`、`<-->`、`-- 是 -->`、`-. 否 .->`。标签可用双引号保护分号和括号，用 `<br/>` 换行。
 - 形状包括 `A[(数据库)]`、`B[[子程序]]`、`C{{六边形}}`、`D[/输入/]`、`E>说明]`、`F@{ shape: cyl, label: "存储" }` 等。`fa:fa-user`、`fa:fa-server`、`fa:fa-database`、`fa:fa-check` 和 `fa:fa-times` 在标签开头显示为内置简图。
 - `style`、`classDef`、`class` 和 `:::` 支持 `fill`、`stroke`、`color` 和 `stroke-width`。`linkStyle` 可针对已声明的连线设置颜色、宽度和虚线。颜色可用三位或六位十六进制值及部分英文色名。
@@ -194,4 +195,4 @@ go test -v -count=1 -run '^TestRenderStress$' ./example
 
 [渲染测试](example/render_test.go) 直接调用 Go 库，复用同一份排版结果生成 PNG 和 SVG。第三条命令将三个主题的预览图写入 `output/themes/`。命令行实现集中在 [cmd/main.go](cmd/main.go)。
 
-[压力测试](example/render_stress_test.go) 对同一份 [Markdown](example/stress.md) 分别关闭所有扩展和开启 LaTeX、Mermaid，覆盖公式和六类图表。两组均使用默认主题和 1200 像素宽度，各预热一次后计时 100 次，只计算排版与位图绘制。日志对比耗时、每百万像素耗时、分配量、GC 次数和进程 CPU 占用（Windows、Unix，单核为 100%）。关闭扩展时围栏显示为代码，输出高度和绘制内容会变化。使用 `-short` 跳过压力测试。
+[压力测试](example/render_stress_test.go) 对同一份 [Markdown](example/stress.md) 分别关闭所有扩展和开启 LaTeX、Mermaid，覆盖公式和六类图表。两组均使用默认主题和 1200 像素宽度，各预热一次后计时 100 次，只计算排版与位图绘制。日志对比耗时、每百万像素耗时、分配量、GC 次数和进程 CPU 占用（Windows、Unix，单核为 100%）。预热后每组独立采样 Go 堆占用，Windows 还采样进程工作集。日志报告各组峰值及相对变化，2 ms 采样间隔可能漏掉短暂尖峰。关闭扩展时围栏显示为代码，输出高度和绘制内容会变化。使用 `-short` 跳过压力测试。

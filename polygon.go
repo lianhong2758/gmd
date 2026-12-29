@@ -75,7 +75,9 @@ func (c *RasterCanvas) DrawPolygon(pts []Point, color string) error {
 }
 
 func (c *svgCanvas) DrawPolygon(pts []Point, color string) error {
-	c.WriteString(`<polygon points="`)
+	if _, err := c.WriteString(`<polygon points="`); err != nil {
+		return err
+	}
 	for _, p := range pts {
 		fmt.Fprintf(c, "%.3f,%.3f ", p.X, p.Y)
 	}

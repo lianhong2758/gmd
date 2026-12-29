@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/lianhong2758/gmd/extension/mermaid/internal/draw"
 )
 
 type paint struct {
@@ -28,24 +30,14 @@ func (p *paint) merge(q paint) {
 	p.dashed = p.dashed || q.dashed
 }
 
-func cssColor(s string) string {
-	s = strings.ToLower(s)
-	if !strings.HasPrefix(s, "#") {
-		return map[string]string{"red": "#ff0000", "green": "#008000", "blue": "#0000ff", "white": "#ffffff", "black": "#000000", "gray": "#808080", "grey": "#808080", "orange": "#ffa500", "yellow": "#ffff00", "purple": "#800080", "pink": "#ffc0cb", "lightblue": "#add8e6", "lightgreen": "#90ee90"}[s]
+func (e *edge) applyStyle(p paint) {
+	if e.style == nil {
+		e.style = new(paint)
 	}
-	if len(s) == 4 {
-		s = "#" + strings.Repeat(s[1:2], 2) + strings.Repeat(s[2:3], 2) + strings.Repeat(s[3:4], 2)
-	}
-	if len(s) != 7 {
-		return ""
-	}
-	if _, err := strconv.ParseUint(s[1:], 16, 24); err != nil {
-		return ""
-	}
-	return s
+	e.style.merge(p)
 }
 
-func (g *graph) directive(f []string) {
+func (g *flowParser) directive(f []string) {
 	if len(f) < 3 || f[0] == "click" {
 		g.warn(fmt.Errorf("ignored directive %s", f[0]))
 		return
@@ -65,7 +57,7 @@ func (g *graph) directive(f []string) {
 	for _, item := range strings.Split(strings.Join(f[2:], " "), ",") {
 		key, value, _ := strings.Cut(item, ":")
 		value = strings.TrimSpace(value)
-		col := cssColor(value)
+		col := draw.CSSColor(value)
 		switch strings.TrimSpace(key) {
 		case "fill":
 			if col != "" {
@@ -101,7 +93,7 @@ func (g *graph) directive(f []string) {
 		case "linkStyle":
 			if id == "default" {
 				for _, e := range g.edges {
-					e.style.merge(p)
+					e.applyStyle(p)
 				}
 				continue
 			}
@@ -110,7 +102,7 @@ func (g *graph) directive(f []string) {
 				g.warn(fmt.Errorf("invalid link index %s", id))
 				continue
 			}
-			g.edges[i].style.merge(p)
+			g.edges[i].applyStyle(p)
 		default:
 			m := g.styles
 			if f[0] == "classDef" {

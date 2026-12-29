@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/mermaid/internal/draw"
 )
 
 func (c *chart) draw(ctx *gmd.RenderContext, _ Options) (*gmd.Block, error) {
@@ -43,8 +44,7 @@ func (c *chart) draw(ctx *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 	height := titleH + row*float64(rows)
 	b := ctx.NewBlock(width, height)
 	label := func(x, y float64, s string, sz float64, col string) {
-		_, h := ctx.MeasureText(s, sz)
-		b.DrawText(x, y-h/2, s, sz, col)
+		draw.Label(b, ctx, s, x, y, sz, col)
 	}
 	if c.title != "" {
 		label(4, titleH/2, c.title, size*1.25, t.Text)
@@ -75,7 +75,7 @@ func (c *chart) draw(ctx *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 		label(10, mid, task.name, size, t.Text)
 		pos := func(date time.Time) float64 { return x(date.Sub(c.first).Hours() / 24) }
 		a, z := pos(task.start), pos(task.end)
-		col := t.Link
+		var col string
 		switch task.status {
 		case "done":
 			col = t.MutedText

@@ -1,16 +1,20 @@
 package mermaid
 
 import (
+	"cmp"
 	"math"
 	"slices"
-	"sort"
-	"strings"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/mermaid/internal/draw"
 )
 
-type diagram struct {
-	*graph
+type graphLayout struct {
+	dir   string
+	tree  bool
+	owner *layoutNode
+	nodes []*layoutNode
+	edges []*layoutEdge
 	Options
 	horizontal, reverse        bool
 	breadth, length, side, gap float64
@@ -18,27 +22,26 @@ type diagram struct {
 
 // Exclude DFS back edges before assigning longest-path ranks.
 // 先识别深度优先搜索的回边，再根据最长路径分层。
-func (g *graph) ranks() [][]*node {
-	state := map[*node]int{}
-	var order []*node
-	var visit func(*node)
-	visit = func(v *node) {
-		state[v] = 1
+func (g *graphLayout) ranks() [][]*layoutNode {
+	order := make([]*layoutNode, 0, len(g.nodes))
+	var visit func(*layoutNode)
+	visit = func(v *layoutNode) {
+		v.visit = 1
 		for _, e := range v.outgoing {
-			if state[e.to] == 1 {
+			if e.to.visit == 1 {
 				e.back = true
 				continue
 			}
 			e.to.parents = append(e.to.parents, v)
-			if state[e.to] == 0 {
+			if e.to.visit == 0 {
 				visit(e.to)
 			}
 		}
-		state[v] = 2
+		v.visit = 2
 		order = append(order, v)
 	}
 	for _, v := range g.nodes {
-		if state[v] == 0 {
+		if v.visit == 0 {
 			visit(v)
 		}
 	}
@@ -50,21 +53,21 @@ func (g *graph) ranks() [][]*node {
 		}
 		count = max(count, v.rank+1)
 	}
-	rows := make([][]*node, count)
+	rows := make([][]*layoutNode, count)
 	for _, v := range g.nodes {
 		rows[v.rank] = append(rows[v.rank], v)
 	}
 	return rows
 }
 
-func (d *diagram) axes(w, h float64) (float64, float64) {
+func (d *graphLayout) axes(w, h float64) (float64, float64) {
 	if d.horizontal {
 		return h, w
 	}
 	return w, h
 }
 
-func (d *diagram) layout(ctx *gmd.RenderContext) {
+func (d *graphLayout) layout(ctx *gmd.RenderContext) {
 	d.horizontal = d.dir == "LR" || d.dir == "RL"
 	d.reverse = d.dir == "RL" || d.dir == "BT"
 	rows := d.ranks()
@@ -72,7 +75,7 @@ func (d *diagram) layout(ctx *gmd.RenderContext) {
 	pad := 8.
 	for _, e := range d.edges {
 		if e.label != "" {
-			e.tw, e.th = measureLines(ctx, e.label, d.FontSize*.85)
+			e.tw, e.th = draw.MeasureLines(ctx, e.label, d.FontSize*.85)
 			span, depth := d.axes(e.tw, e.th)
 			d.gap = max(d.gap, depth+42)
 			if e.from.shape == "class" || e.from.shape == "er" {
@@ -86,7 +89,7 @@ func (d *diagram) layout(ctx *gmd.RenderContext) {
 	depths := make([]float64, len(rows))
 	for i, row := range rows {
 		for _, v := range row {
-			v.tw, v.th = measureLines(ctx, v.label, d.FontSize)
+			v.tw, v.th = draw.MeasureLines(ctx, v.label, d.FontSize)
 			if v.icon != "" {
 				v.tw += d.FontSize
 				if v.label != "" {
@@ -146,7 +149,7 @@ func (d *diagram) layout(ctx *gmd.RenderContext) {
 				v.cross += p.cross / float64(len(v.parents))
 			}
 		}
-		sort.SliceStable(row, func(i, j int) bool { return row[i].cross < row[j].cross })
+		slices.SortStableFunc(row, func(a, b *layoutNode) int { return cmp.Compare(a.cross, b.cross) })
 		x := (d.breadth - widths[i]) / 2
 		for _, v := range row {
 			v.outer = v == row[len(row)-1]
@@ -167,30 +170,5 @@ func (d *diagram) layout(ctx *gmd.RenderContext) {
 			span, _ := d.axes(e.tw, e.th)
 			d.breadth += span + 32
 		}
-	}
-}
-
-func measureLines(c *gmd.RenderContext, s string, size float64) (float64, float64) {
-	if !strings.Contains(s, "\n") {
-		return c.MeasureText(s, size)
-	}
-	w, h := 0., 0.
-	for _, line := range strings.Split(s, "\n") {
-		x, y := c.MeasureText(line, size)
-		w = max(x, w)
-		h += max(y, size) + 3
-	}
-	return w, h - 3
-}
-
-func centered(b *gmd.Block, c *gmd.RenderContext, s string, x, y, size float64, color string) {
-	_, h := measureLines(c, s, size)
-	y -= h / 2
-	for _, line := range strings.Split(s, "\n") {
-		w, lh := c.MeasureText(line, size)
-		if line != "" {
-			b.DrawText(x-w/2, y, line, size, color)
-		}
-		y += max(lh, size) + 3
 	}
 }

@@ -16,3 +16,6 @@ func processCPU(t *testing.T) time.Duration {
 	}
 	return time.Duration(usage.Utime.Nano() + usage.Stime.Nano())
 }
+
+// Getrusage reports a lifetime high-water mark, not a per-case working set.
+func workingSetReader(*testing.T) func() (uint64, error) { return nil }

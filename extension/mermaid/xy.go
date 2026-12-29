@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/mermaid/internal/draw"
 )
 
 type series struct {
@@ -93,21 +94,21 @@ func xyAxis(s string) (title string, labels []string, lo, hi float64, err error)
 }
 
 func numberLabel(n float64) string { return strconv.FormatFloat(n, 'g', 6, 64) }
-func parseXY(src string) (*xyChart, error) {
+func parseXY(lines []sourceLine) (*xyChart, error) {
 	c := &xyChart{}
 	var x0, x1, low, high float64
 	count := 0
+	axisLine := lines[0]
+	var seriesLines []sourceLine
 	header := false
-	for i, line := range strings.Split(src, "\n") {
-		s := strings.TrimSpace(line)
-		if s == "" || strings.HasPrefix(s, "%%") {
-			continue
-		}
+	for _, ln := range lines {
+		s := ln.text
+
 		key := strings.Fields(s)[0]
 		rest := strings.TrimSpace(s[len(key):])
 		if !header {
 			if (key != "xychart" && key != "xychart-beta") || (rest != "" && rest != "horizontal" && rest != "vertical") {
-				return nil, fmt.Errorf("line %d: invalid XY declaration", i+1)
+				return nil, ln.errorf("invalid XY declaration")
 			}
 			c.horizontal = rest == "horizontal"
 			header = true
@@ -118,6 +119,7 @@ func parseXY(src string) (*xyChart, error) {
 		case "title":
 			c.title = labelText(rest)
 		case "x-axis":
+			axisLine = ln
 			c.x, c.labels, x0, x1, err = xyAxis(rest)
 		case "y-axis":
 			var categories []string
@@ -127,36 +129,37 @@ func parseXY(src string) (*xyChart, error) {
 			}
 		case "line", "bar":
 			if len(c.data) >= 16 {
-				return nil, fmt.Errorf("line %d: too many series", i+1)
+				return nil, ln.errorf("too many series")
 			}
 			values, e := xyList(rest)
 			if e != nil {
-				return nil, fmt.Errorf("line %d: %w", i+1, e)
+				return nil, ln.errorf("%w", e)
 			}
 			if count != 0 && len(values) != count {
-				return nil, fmt.Errorf("line %d: series length mismatch", i+1)
+				return nil, ln.errorf("series length mismatch")
 			}
 			count = len(values)
 			row := series{kind: key}
 			for _, s := range values {
 				n, e := xyNumber(s)
 				if e != nil {
-					return nil, fmt.Errorf("line %d: %w", i+1, e)
+					return nil, ln.errorf("%w", e)
 				}
 				low = min(low, n)
 				high = max(high, n)
 				row.values = append(row.values, n)
 			}
+			seriesLines = append(seriesLines, ln)
 			c.data = append(c.data, row)
 		default:
 			err = fmt.Errorf("unknown XY statement")
 		}
 		if err != nil {
-			return nil, fmt.Errorf("line %d: %w", i+1, err)
+			return nil, ln.errorf("%w", err)
 		}
 	}
 	if count == 0 {
-		return nil, fmt.Errorf("no XY data")
+		return nil, lines[0].errorf("no XY data")
 	}
 	if len(c.labels) == 0 {
 		for i := 0; i < count; i++ {
@@ -168,7 +171,7 @@ func parseXY(src string) (*xyChart, error) {
 		}
 	}
 	if count != len(c.labels) {
-		return nil, fmt.Errorf("category count does not match data")
+		return nil, axisLine.errorf("category count does not match data")
 	}
 	if c.lo == c.hi {
 		c.lo, c.hi = low, high
@@ -176,10 +179,10 @@ func parseXY(src string) (*xyChart, error) {
 			c.hi = 1
 		}
 	}
-	for _, row := range c.data {
+	for i, row := range c.data {
 		for _, n := range row.values {
 			if n < c.lo || n > c.hi {
-				return nil, fmt.Errorf("data outside y-axis range")
+				return nil, seriesLines[i].errorf("data outside y-axis range")
 			}
 		}
 	}
@@ -193,7 +196,7 @@ func (q *xyChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 	maxWidth := func(labels []string) float64 {
 		w := 0.
 		for _, s := range labels {
-			tw, _ := measureLines(c, s, size)
+			tw, _ := draw.MeasureLines(c, s, size)
 			w = max(w, tw)
 		}
 		return w
@@ -225,16 +228,16 @@ func (q *xyChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 	} else {
 		w = max(w, n*(maxWidth(q.labels)+14))
 	}
-	titleW, _ := measureLines(c, q.title, size*1.3)
+	titleW, _ := draw.MeasureLines(c, q.title, size*1.3)
 	w = max(w, titleW-left-right+20, maxWidth([]string{sideName, bottomName})+12)
 	width := left + w + right
 	if width > c.Width && size*c.Width/width < 3 {
 		return nil, fmt.Errorf("XY chart too wide")
 	}
 	b := c.NewBlock(width, top+h+size*4.5)
-	text := func(s string, x, y float64) { centered(b, c, s, x, y, size, t.Text) }
+	text := func(s string, x, y float64) { draw.Centered(b, c, s, x, y, size, t.Text) }
 	if q.title != "" {
-		centered(b, c, q.title, width/2, size*1.2, size*1.3, t.Text)
+		draw.Centered(b, c, q.title, width/2, size*1.2, size*1.3, t.Text)
 	}
 	if sideName != "" {
 		tw, _ := c.MeasureText(sideName, size)
@@ -273,7 +276,6 @@ func (q *xyChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 	zero := normalize(min(q.hi, max(q.lo, 0)))
 	b.DrawLine(at(0, zero), at(1, zero), 1.5, t.MutedText)
 	b.DrawLine(at(0, 0), at(0, 1), 1.5, t.MutedText)
-	colors := []string{t.Link, "#e67e36", "#269981", "#9666ce", "#c95273", "#659c37", "#b38b2d", "#458fbf"}
 	bars := 0
 	for _, s := range q.data {
 		if s.kind == "bar" {
@@ -286,7 +288,7 @@ func (q *xyChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 			if s.kind != kind {
 				continue
 			}
-			col := colors[j%len(colors)]
+			col := draw.XYColor(j, t.Link)
 			var prev point
 			for i, value := range s.values {
 				cat := (float64(i) + .5) / n
@@ -303,7 +305,7 @@ func (q *xyChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 					if i > 0 {
 						b.DrawLine(prev, p, 2.6, col)
 					}
-					b.DrawEllipse(gmd.Rect{X: p.X - 4, Y: p.Y - 4, Width: 8, Height: 8, Color: col})
+					draw.Circle(b, p, 4, col)
 					prev = p
 				}
 			}

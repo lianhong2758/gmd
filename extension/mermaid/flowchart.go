@@ -22,7 +22,8 @@ func (g *graph) draw(ctx *gmd.RenderContext, o Options) (*gmd.Block, error) {
 	if !(o.FontSize >= 4 && o.FontSize <= 256 && o.NodeGap >= 1 && o.NodeGap <= 2048 && o.RankGap >= 1 && o.RankGap <= 2048 && o.LineWidth > 0 && o.LineWidth <= 10) {
 		return nil, fmt.Errorf("invalid graph options")
 	}
-	d := diagram{graph: g, Options: o}
+	d := newGraphLayout(g, nil, make(map[*node]*layoutNode, len(g.index)))
+	d.Options = o
 	d.layout(ctx)
 	width, height := d.axes(d.breadth, d.length)
 	if width > ctx.Width && o.FontSize*ctx.Width/width < 3 || height > 1e6 {

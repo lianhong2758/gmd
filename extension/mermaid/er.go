@@ -1,35 +1,37 @@
 package mermaid
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/mermaid/internal/draw"
 )
+
+type entity struct{ fields [][4]string }
+type cardinality struct{ left, right string }
 
 var erRelation = regexp.MustCompile(`^("[^"]+"|[\pL\pN_-]+)\s*(\|o|\|\||\}o|\}\|)(--|\.\.)(o\||\|\||o\{|\|\{)\s*("[^"]+"|[\pL\pN_-]+)\s*:\s*(.+)$`)
 var erEntity = regexp.MustCompile(`^("[^"]+"|[\pL\pN_-]+)\s*(?:\[([^\]]+)\])?\s*(\{)?$`)
 var erAttribute = regexp.MustCompile(`^([\pL\pN_()[\]-]+)\s+([\pL\pN_*-]+)(?:\s+((?:PK|FK|UK)(?:\s*,\s*(?:PK|FK|UK))*))?(?:\s+"([^"]*)")?$`)
 
-func parseER(src string) (*graph, error) {
+func parseER(lines []sourceLine) (*graph, error) {
 	g := &graph{dir: "TD", index: map[string]*node{}}
 	var current *node
+	var opening sourceLine
 	header := false
-	for i, line := range strings.Split(src, "\n") {
-		s := strings.TrimSpace(line)
-		if s == "" || strings.HasPrefix(s, "%%") {
-			continue
-		}
+	for _, ln := range lines {
+		s := ln.text
+
 		if !header {
 			if s != "erDiagram" {
-				return nil, fmt.Errorf("line %d: expected erDiagram", i+1)
+				return nil, ln.errorf("expected erDiagram")
 			}
 			header = true
 			continue
 		}
 		if len(s) > 1024 {
-			return nil, fmt.Errorf("line %d too long", i+1)
+			return nil, ln.errorf("line too long")
 		}
 		if current != nil {
 			if s == "}" {
@@ -38,15 +40,15 @@ func parseER(src string) (*graph, error) {
 			}
 			m := erAttribute.FindStringSubmatch(s)
 			if m == nil {
-				return nil, fmt.Errorf("line %d: invalid attribute", i+1)
+				return nil, ln.errorf("invalid attribute")
 			}
-			current.attributes = append(current.attributes, strings.Join([]string{m[1], m[2], strings.ReplaceAll(m[3], " ", ""), m[4]}, "\t"))
+			current.entity.fields = append(current.entity.fields, [4]string{m[1], m[2], strings.ReplaceAll(m[3], " ", ""), m[4]})
 		} else if strings.HasPrefix(s, "direction ") {
 			g.dir = strings.TrimSpace(s[10:])
 			switch g.dir {
 			case "TD", "TB", "LR", "BT", "RL":
 			default:
-				return nil, fmt.Errorf("line %d: invalid direction", i+1)
+				return nil, ln.errorf("invalid direction")
 			}
 		} else if m := erRelation.FindStringSubmatch(s); m != nil {
 			a, z := g.vertex(labelText(m[1]), "er"), g.vertex(labelText(m[5]), "er")
@@ -54,10 +56,7 @@ func parseER(src string) (*graph, error) {
 			if m[3] == ".." {
 				kind = "dashed"
 			}
-			g.link(a, z, kind, labelText(m[6]))
-			e := g.edges[len(g.edges)-1]
-			e.left = m[2]
-			e.right = m[4]
+			g.link(a, z, kind, labelText(m[6])).relation = &cardinality{m[2], m[4]}
 		} else if m := erEntity.FindStringSubmatch(s); m != nil {
 			v := g.vertex(labelText(m[1]), "er")
 			if m[2] != "" {
@@ -65,27 +64,29 @@ func parseER(src string) (*graph, error) {
 			}
 			if m[3] != "" {
 				current = v
+				opening = ln
 			}
 		} else {
-			return nil, fmt.Errorf("line %d: invalid ER statement", i+1)
+			return nil, ln.errorf("invalid ER statement")
 		}
 		if len(g.nodes) > 256 || len(g.edges) > 512 {
-			return nil, fmt.Errorf("ER diagram too large")
+			return nil, ln.errorf("ER diagram too large")
 		}
 	}
 	if current != nil {
-		return nil, fmt.Errorf("unclosed entity %s", current.label)
+		return nil, opening.errorf("unclosed entity %s", current.label)
 	}
 	if len(g.nodes) == 0 {
-		return nil, fmt.Errorf("empty ER diagram")
+		return nil, lines[0].errorf("empty ER diagram")
 	}
 	return g, nil
 }
 
-func (v *node) erSize(c *gmd.RenderContext, size float64) (float64, float64) {
+func (v *layoutNode) erSize(c *gmd.RenderContext, size float64) (float64, float64) {
+	v.cols = new([4]float64)
 	v.lineHeight = size * 1.6
-	for _, row := range v.attributes {
-		for j, col := range strings.Split(row, "\t") {
+	for _, row := range v.entity.fields {
+		for j, col := range row {
 			if col == "" {
 				continue
 			}
@@ -98,17 +99,16 @@ func (v *node) erSize(c *gmd.RenderContext, size float64) (float64, float64) {
 	for _, width := range v.cols {
 		w += width
 	}
-	return max(w, 120, v.tw+32), v.th + 20 + float64(len(v.attributes))*v.lineHeight
+	return max(w, 120, v.tw+32), v.th + 20 + float64(len(v.entity.fields))*v.lineHeight
 }
 
-func (v *node) drawER(b *gmd.Block, c *gmd.RenderContext, p point, w, h, size float64) {
+func (v *layoutNode) drawER(b *gmd.Block, c *gmd.RenderContext, p point, w, h, size float64) {
 	t := c.Theme
 	x, y := p.X-w/2, p.Y-h/2
-	b.DrawRect(gmd.Rect{X: x, Y: y, Width: w, Height: h, Color: t.Link, Radius: 4})
-	b.DrawRect(gmd.Rect{X: x + 1.5, Y: y + 1.5, Width: w - 3, Height: h - 3, Color: t.CodeFill, Radius: 3})
-	centered(b, c, v.label, p.X, y+10+v.th/2, size, t.Link)
+	draw.Frame(b, gmd.Rect{X: x, Y: y, Width: w, Height: h, Radius: 4, Color: t.Link}, 1.5, 3, t.CodeFill)
+	draw.Centered(b, c, v.label, p.X, y+10+v.th/2, size, t.Link)
 	y += v.th + 18
-	for i, row := range v.attributes {
+	for i, row := range v.entity.fields {
 		fill := t.Background
 		if i%2 != 0 {
 			fill = t.CodeFill
@@ -116,7 +116,7 @@ func (v *node) drawER(b *gmd.Block, c *gmd.RenderContext, p point, w, h, size fl
 		b.DrawRect(gmd.Rect{X: x + 1.5, Y: y, Width: w - 3, Height: v.lineHeight, Color: fill})
 		b.DrawLine(point{X: x + 1.5, Y: y}, point{X: x + w - 1.5, Y: y}, 1, t.Rule)
 		left := x
-		for j, col := range strings.Split(row, "\t") {
+		for j, col := range row {
 			if v.cols[j] == 0 {
 				continue
 			}
@@ -128,8 +128,7 @@ func (v *node) drawER(b *gmd.Block, c *gmd.RenderContext, p point, w, h, size fl
 				if j == 2 {
 					ink = t.Link
 				}
-				_, lh := c.MeasureText(col, size*.82)
-				b.DrawText(left+9, y+(v.lineHeight-lh)/2, col, size*.82, ink)
+				draw.Label(b, c, col, left+9, y+v.lineHeight/2, size*.82, ink)
 			}
 			left += v.cols[j]
 		}
@@ -137,9 +136,9 @@ func (v *node) drawER(b *gmd.Block, c *gmd.RenderContext, p point, w, h, size fl
 	}
 }
 
-func (d *diagram) erConnector(b *gmd.Block, pts []point, e *edge, ink, bg string) {
-	d.connect(b, pts, e.kind, ink)
-	for i, marker := range []string{e.left, e.right} {
+func (d *graphLayout) erConnector(b *gmd.Block, pts []point, e *layoutEdge, ink, bg string) {
+	draw.Connector(b, pts, e.kind, ink, d.LineWidth, false)
+	for i, marker := range []string{e.relation.left, e.relation.right} {
 		a, z := pts[0], pts[1]
 		if i != 0 {
 			a, z = pts[len(pts)-1], pts[len(pts)-2]
@@ -167,7 +166,7 @@ func (d *diagram) erConnector(b *gmd.Block, pts []point, e *edge, ink, bg string
 			p := at(16, 0)
 			for j, col := range []string{ink, bg} {
 				r := 5. - float64(j)*1.6
-				b.DrawEllipse(gmd.Rect{X: p.X - r, Y: p.Y - r, Width: 2 * r, Height: 2 * r, Color: col})
+				draw.Circle(b, p, r, col)
 			}
 		} else {
 			b.DrawLine(at(15, -7), at(15, 7), 1.8, ink)

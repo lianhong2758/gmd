@@ -1,14 +1,13 @@
 package mermaid
 
 import (
-	"math"
-
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/mermaid/internal/draw"
 )
 
 type point = gmd.Point
 
-func (d *diagram) at(cross, along float64) point {
+func (d *graphLayout) at(cross, along float64) point {
 	if d.reverse {
 		along = d.length - along
 	}
@@ -16,12 +15,12 @@ func (d *diagram) at(cross, along float64) point {
 	return point{X: x, Y: y}
 }
 
-func (d *diagram) draw(ctx *gmd.RenderContext) *gmd.Block {
+func (d *graphLayout) draw(ctx *gmd.RenderContext) *gmd.Block {
 	b := ctx.NewBlock(d.axes(d.breadth, d.length))
 	t := ctx.Theme
 	type caption struct {
 		p point
-		e *edge
+		e *layoutEdge
 	}
 	var labels []caption
 	for _, v := range d.nodes {
@@ -31,11 +30,11 @@ func (d *diagram) draw(ctx *gmd.RenderContext) *gmd.Block {
 		p := d.at(v.cross, v.along)
 		w, h := d.axes(v.span, v.depth)
 		style := paint{stroke: t.Rule, fill: t.Background, text: t.MutedText, width: 1.5}
-		style.merge(v.style)
-		b.DrawRect(gmd.Rect{X: p.X - w/2, Y: p.Y - h/2, Width: w, Height: h, Radius: 8, Color: style.stroke})
-		a := style.width
-		b.DrawRect(gmd.Rect{X: p.X - w/2 + a, Y: p.Y - h/2 + a, Width: w - 2*a, Height: h - 2*a, Radius: 7, Color: style.fill})
-		centered(b, ctx, v.label, p.X, p.Y-h/2+10+v.th/2, d.FontSize, style.text)
+		if v.style != nil {
+			style.merge(*v.style)
+		}
+		draw.Frame(b, gmd.Rect{X: p.X - w/2, Y: p.Y - h/2, Width: w, Height: h, Radius: 8, Color: style.stroke}, style.width, 7, style.fill)
+		draw.Centered(b, ctx, v.label, p.X, p.Y-h/2+10+v.th/2, d.FontSize, style.text)
 		child := v.child.draw(ctx)
 		b.Place(*child, p.X-child.Width/2, p.Y-h/2+v.th+22)
 	}
@@ -100,22 +99,23 @@ func (d *diagram) draw(ctx *gmd.RenderContext) *gmd.Block {
 			if e.kind == "==>" || e.kind == "===" || e.kind == "<==>" {
 				style.width *= 2
 			}
-			style.merge(e.style)
-			pen := *d
-			pen.LineWidth = style.width
+			if e.style != nil {
+				style.merge(*e.style)
+			}
+
 			if e.kind != "~~~" {
-				pen.stroke(b, pts, e.kind, style.stroke, style.dashed)
+				draw.Connector(b, pts, e.kind, style.stroke, style.width, style.dashed)
 			}
 		}
 	}
 	for _, l := range labels {
 		x, y := l.p.X-l.e.tw/2, l.p.Y-l.e.th/2
 		b.DrawRect(gmd.Rect{X: x - 4, Y: y - 2, Width: l.e.tw + 8, Height: l.e.th + 4, Radius: 3, Color: t.Background})
-		ink := l.e.style.text
-		if ink == "" {
-			ink = t.Text
+		ink := t.Text
+		if l.e.style != nil && l.e.style.text != "" {
+			ink = l.e.style.text
 		}
-		centered(b, ctx, l.e.label, l.p.X, l.p.Y, d.FontSize*.85, ink)
+		draw.Centered(b, ctx, l.e.label, l.p.X, l.p.Y, d.FontSize*.85, ink)
 	}
 	for _, v := range d.nodes {
 		p := d.at(v.cross, v.along)
@@ -126,7 +126,7 @@ func (d *diagram) draw(ctx *gmd.RenderContext) *gmd.Block {
 			if v.shape == "final" {
 				for i, color := range []string{t.Background, t.Text} {
 					r := w/2 - float64(i+1)*3
-					b.DrawEllipse(gmd.Rect{X: p.X - r, Y: p.Y - r, Width: 2 * r, Height: 2 * r, Color: color})
+					draw.Circle(b, p, r, color)
 				}
 			}
 			continue
@@ -142,44 +142,4 @@ func (d *diagram) draw(ctx *gmd.RenderContext) *gmd.Block {
 		}
 	}
 	return b
-}
-
-func (d *diagram) connect(b *gmd.Block, pts []point, kind, color string) {
-	d.stroke(b, pts, kind, color, false)
-}
-
-func (d *diagram) stroke(b *gmd.Block, pts []point, kind, color string, dashed bool) {
-	if kind == "<-->" || kind == "<==>" || kind == "<-.->" {
-		a, z := pts[0], pts[1]
-		length := math.Hypot(z.X-a.X, z.Y-a.Y)
-		if length > 0 {
-			k := min(1., max(9, d.LineWidth*3)/length)
-			dx, dy := (z.X-a.X)*k, (z.Y-a.Y)*k
-			b.DrawPolygon([]point{a, {X: a.X + dx + dy*.46, Y: a.Y + dy - dx*.46}, {X: a.X + dx - dy*.46, Y: a.Y + dy + dx*.46}}, color)
-		}
-		kind = kind[1:]
-	}
-	for i := 1; i < len(pts); i++ {
-		a, z := pts[i-1], pts[i]
-		length := math.Hypot(z.X-a.X, z.Y-a.Y)
-		if length == 0 {
-			continue
-		}
-		dx, dy := (z.X-a.X)/length, (z.Y-a.Y)/length
-		at := func(s float64) point { return point{X: a.X + dx*s, Y: a.Y + dy*s} }
-		if i == len(pts)-1 && (kind == "-->" || kind == "-.->" || kind == "==>") {
-			arrow := min(length, max(9, d.LineWidth*3))
-			base := at(length - arrow)
-			x, y := dy*arrow*.46, -dx*arrow*.46
-			b.DrawPolygon([]point{z, {X: base.X + x, Y: base.Y + y}, {X: base.X - x, Y: base.Y - y}}, color)
-			length -= arrow * .9
-		}
-		if dashed || kind == "-.-" || kind == "-.->" || kind == "dashed" {
-			for s := 0.; s < length; s += max(12, length/128) {
-				b.DrawLine(at(s), at(min(s+max(7, length/220), length)), d.LineWidth, color)
-			}
-		} else {
-			b.DrawLine(a, at(length), d.LineWidth, color)
-		}
-	}
 }

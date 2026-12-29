@@ -39,7 +39,9 @@ func (d *Document) WriteSVG(w io.Writer) error {
 	if err := d.Draw(c); err != nil {
 		return err
 	}
-	c.WriteString("</svg>\n")
+	if _, err := c.WriteString("</svg>\n"); err != nil {
+		return err
+	}
 	return c.Flush()
 }
 
@@ -70,7 +72,9 @@ func (c *svgCanvas) DrawText(o TextRun) error {
 	if err := xml.EscapeText(c, []byte(o.Text)); err != nil {
 		return err
 	}
-	c.WriteString(`">`)
+	if _, err := c.WriteString(`">`); err != nil {
+		return err
+	}
 	f := o.Font
 	var last sfnt.GlyphIndex
 	var x fixed.Int26_6

@@ -2,9 +2,9 @@ package mermaid
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/mermaid/internal/draw"
 )
 
 func (d *sequenceDiagram) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
@@ -59,13 +59,11 @@ func (d *sequenceDiagram) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, err
 	b := c.NewBlock(width, height)
 	x := func(i int) float64 { return (width-base)/2 + 4 + headW/2 + float64(i)*step }
 	text := func(s string, cx, cy float64) {
-		w, h := c.MeasureText(s, size)
-		b.DrawText(cx-w/2, cy-h/2, s, size, t.Text)
+		draw.Centered(b, c, s, cx, cy, size, t.Text)
 	}
 	for i, s := range d.labels {
 		for _, y := range []float64{0, height - headH} {
-			b.DrawRect(gmd.Rect{X: x(i) - headW/2, Y: y, Width: headW, Height: headH, Radius: t.Radius, Color: t.Link})
-			b.DrawRect(gmd.Rect{X: x(i) - headW/2 + 1.5, Y: y + 1.5, Width: headW - 3, Height: headH - 3, Radius: t.Radius, Color: t.CodeFill})
+			draw.Frame(b, gmd.Rect{X: x(i) - headW/2, Y: y, Width: headW, Height: headH, Radius: t.Radius, Color: t.Link}, 1.5, t.Radius, t.CodeFill)
 			text(s, x(i), y+headH/2)
 		}
 		for y := headH; y < height-headH; y += 11 {
@@ -158,28 +156,7 @@ func (d *sequenceDiagram) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, err
 		} else {
 			text(e.text, (a+z)/2, y-h/2-14)
 		}
-		arrow(b, a, z, y-8, e.arrow, t.MutedText)
+		draw.MessageArrow(b, a, z, y-8, e.arrow, t.MutedText)
 	}
 	return b, nil
-}
-
-func arrow(b *gmd.Block, a, z, y float64, kind, color string) {
-	sign := 1.
-	if z < a {
-		sign = -1
-	}
-	step := max(11, z-a, a-z)
-	if strings.HasPrefix(kind, "--") {
-		step = 11
-	}
-	for x := min(a, z); x < max(a, z); x += step {
-		w := min(step, max(a, z)-x)
-		if strings.HasPrefix(kind, "--") {
-			w = min(7, w)
-		}
-		b.DrawRect(gmd.Rect{X: x, Y: y - 1, Width: w, Height: 2, Color: color})
-	}
-	if strings.HasSuffix(kind, ">>") {
-		b.DrawPolygon([]gmd.Point{{X: z, Y: y}, {X: z - 10*sign, Y: y - 5}, {X: z - 10*sign, Y: y + 5}}, color)
-	}
 }

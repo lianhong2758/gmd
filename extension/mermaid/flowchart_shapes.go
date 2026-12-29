@@ -5,11 +5,12 @@ import (
 	"slices"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/mermaid/internal/draw"
 )
 
 // Translate a nested node's bounds into the enclosing diagram.
-func (d *diagram) bounds(v *node) (point, float64, float64) {
-	if v.group == d.graph {
+func (d *graphLayout) bounds(v *layoutNode) (point, float64, float64) {
+	if v.group == d {
 		w, h := d.axes(v.span, v.depth)
 		return d.at(v.cross, v.along), w, h
 	}
@@ -25,7 +26,7 @@ func (d *diagram) bounds(v *node) (point, float64, float64) {
 }
 
 // Enter a group along a free margin if a sibling or the title blocks the port.
-func (d *diagram) alignPort(pts []point, group, v *node, start bool) []point {
+func (d *graphLayout) alignPort(pts []point, group, v *layoutNode, start bool) []point {
 	if !start {
 		slices.Reverse(pts)
 	}
@@ -41,7 +42,7 @@ func (d *diagram) alignPort(pts []point, group, v *node, start bool) []point {
 	p, center = swap(p), swap(center)
 	if !vertical {
 		w, h = h, w
-		gw, gh = gh, gw
+		gw = gh
 	}
 	dir := 1.
 	if swap(pts[0]).Y < center.Y {
@@ -84,10 +85,12 @@ func (d *diagram) alignPort(pts []point, group, v *node, start bool) []point {
 	return pts
 }
 
-func (d *diagram) drawNode(b *gmd.Block, c *gmd.RenderContext, v *node, p point, w, h float64) {
+func (d *graphLayout) drawNode(b *gmd.Block, c *gmd.RenderContext, v *layoutNode, p point, w, h float64) {
 	t := c.Theme
 	st := paint{stroke: t.Link, fill: t.CodeFill, text: t.Text, width: d.LineWidth}
-	st.merge(v.style)
+	if v.style != nil {
+		st.merge(*v.style)
+	}
 	border := min(st.width, h/5, w/5)
 	for _, color := range []string{st.stroke, st.fill} {
 		x, y := p.X-w/2, p.Y-h/2
@@ -159,7 +162,7 @@ func (d *diagram) drawNode(b *gmd.Block, c *gmd.RenderContext, v *node, p point,
 		drawIcon(b, v.icon, p.X-v.tw/2, p.Y-d.FontSize/2, d.FontSize, st.text, st.fill)
 		p.X += (d.FontSize + 6) / 2
 	}
-	centered(b, c, v.label, p.X, p.Y, d.FontSize, st.text)
+	draw.Centered(b, c, v.label, p.X, p.Y, d.FontSize, st.text)
 }
 
 // Small geometric symbols avoid a dependency on an installed icon font.

@@ -8,202 +8,107 @@ import (
 	"unicode/utf8"
 )
 
-func parseFlowchart(src string) (*graph, error) { return parseFlow(src, func(error) {}) }
+var subgroup = regexp.MustCompile(`^subgraph\s+([^\[ ]+)\s*\[(.*)\]$`)
 
-var subgroup = regexp.MustCompile("^subgraph\\s+([^\\[ ]+)\\s*\\[(.*)\\]$")
-var br = regexp.MustCompile("(?i)<br\\s*/?>")
-
-var unescapeLabel = strings.NewReplacer("\\\"", "\"", "\\n", "\n", "\\;", ";", "\\]", "]")
-
-func labelText(s string) string {
-	s = strings.TrimSpace(s)
-	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
-		s = s[1 : len(s)-1]
-	}
-	if strings.Contains(s, "\\") {
-		s = unescapeLabel.Replace(s)
-	}
-	if strings.Contains(s, "<") {
-		s = br.ReplaceAllString(s, "\n")
-	}
-	return s
+// Parser state is discarded once scopes and style references are resolved.
+type flowParser struct {
+	*graph
+	scope         *graph
+	hasGroups     bool
+	styles, rules map[string]paint
+	classes       map[string][]string
+	warn          func(error)
 }
 
-// Ignore separators within quoted strings, escaped text and node delimiters.
-func cutOutside(s, sep string) (string, string, bool) {
-	quote := false
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' && i+1 < len(s) && !strings.HasPrefix(s[i:], sep) {
-			i++
-			continue
-		}
-		if s[i] == '"' {
-			quote = !quote
-			continue
-		}
-		if !quote && strings.HasPrefix(s[i:], sep) {
-			return s[:i], s[i+len(sep):], true
+func parseFlow(lines []sourceLine, warn func(error)) (*graph, error) {
+	root := &flowParser{graph: &graph{index: map[string]*node{}}, styles: map[string]paint{}, classes: map[string][]string{}, rules: map[string]paint{}}
+	root.scope = root.graph
+	var here sourceLine
+	root.warn = func(err error) {
+		if warn != nil {
+			warn(here.errorf("%w", err))
 		}
 	}
-	return s, "", false
-}
-
-func statements(s string) []string {
-	if !strings.Contains(s, ";") {
-		return []string{s}
-	}
-	var out []string
-	start := 0
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' {
-			i++
+	var scopes []sourceLine
+	for pos := range flowStatements(lines) {
+		here = pos
+		stmt := here.text
+		f := strings.Fields(stmt)
+		if len(f) == 0 {
 			continue
 		}
-		if s[i] == ';' {
-			out = append(out, s[start:i])
-			start = i + 1
-			continue
-		}
-		var end string
-		switch s[i] {
-		case '"', '|':
-			end = s[i : i+1]
-		case '[':
-			end = "]"
-		case '(':
-			end = ")"
-		case '{':
-			end = "}"
-		default:
-			continue
-		}
-		if end == "\"" {
-			for i++; i < len(s); i++ {
-				if s[i] == '\\' {
-					i++
-					continue
-				}
-				if s[i] == '"' {
-					break
-				}
+		if root.dir == "" || f[0] == "direction" {
+			if len(f) != 2 || (root.dir == "" && f[0] != "flowchart" && f[0] != "graph") {
+				return nil, here.errorf("expected flowchart or graph declaration")
 			}
-		} else if _, tail, ok := cutOutside(s[i+1:], end); ok {
-			i = len(s) - len(tail) - 1
-		}
-	}
-	return append(out, s[start:])
-}
-
-func openQuote(s string) bool {
-	open := false
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' {
-			i++
-			continue
-		}
-		if s[i] == '"' {
-			open = !open
-		}
-	}
-	return open
-}
-
-func parseFlow(src string, warn func(error)) (*graph, error) {
-	root := &graph{index: map[string]*node{}, styles: map[string]paint{}, classes: map[string][]string{}, rules: map[string]paint{}}
-	root.root = root
-	line := 0
-	root.warn = func(err error) { warn(fmt.Errorf("line %d: %w", line, err)) }
-	g := root
-	depth := 0
-	lines := strings.Split(src, "\n")
-	for i := 0; i < len(lines); i++ {
-		line = i + 1
-		s := strings.TrimSpace(lines[i])
-		if s == "" || strings.HasPrefix(s, "%%") {
-			continue
-		}
-		for openQuote(s) && i+1 < len(lines) && len(s) < 4096 {
-			i++
-			s += "\n" + strings.TrimSpace(lines[i])
-		}
-
-		for _, stmt := range statements(s) {
-			stmt = strings.TrimSpace(stmt)
-			f := strings.Fields(stmt)
-			if len(f) == 0 {
-				continue
-			}
-			if root.dir == "" || f[0] == "direction" {
-				if len(f) != 2 || (root.dir == "" && f[0] != "flowchart" && f[0] != "graph") {
-					return nil, fmt.Errorf("line %d: expected flowchart or graph declaration", line)
-				}
-				switch dir := strings.ToUpper(f[1]); dir {
-				case "TD", "TB", "LR", "RL", "BT":
-					g.dir = dir
-				default:
-					return nil, fmt.Errorf("line %d: unknown direction %q", line, f[1])
-				}
-				continue
-			}
-			switch f[0] {
-			case "subgraph":
-				id := strings.TrimSpace(stmt[8:])
-				title := id
-				if m := subgroup.FindStringSubmatch(stmt); m != nil {
-					id, title = m[1], m[2]
-				}
-				if id == "" || depth >= 12 || root.index[id] != nil || len(root.nodes) >= 256 {
-					return nil, fmt.Errorf("line %d: invalid or duplicate subgraph", line)
-				}
-				v := root.vertex(id, "group")
-				v.group = g
-				v.label = labelText(title)
-				g = &graph{dir: g.dir, owner: v, root: root}
-				v.child = &diagram{graph: g}
-				root.hasGroups = true
-				depth++
-			case "end":
-				if g == root || len(f) != 1 {
-					return nil, fmt.Errorf("line %d: unexpected end", line)
-				}
-				g = g.owner.group
-				depth--
-			case "style", "classDef", "class", "linkStyle", "click":
-				root.directive(f)
+			switch dir := strings.ToUpper(f[1]); dir {
+			case "TD", "TB", "LR", "RL", "BT":
+				root.scope.dir = dir
 			default:
-				if err := g.statement(stmt); err != nil {
-					return nil, fmt.Errorf("line %d: %w", line, err)
-				}
+				return nil, here.errorf("unknown direction %q", f[1])
+			}
+			continue
+		}
+		switch f[0] {
+		case "subgraph":
+			id := strings.TrimSpace(stmt[8:])
+			title := id
+			if m := subgroup.FindStringSubmatch(stmt); m != nil {
+				id, title = m[1], m[2]
+			}
+			if id == "" || len(scopes) >= 12 || root.index[id] != nil || len(root.nodes) >= 256 {
+				return nil, here.errorf("invalid or duplicate subgraph")
+			}
+			v := root.vertex(id, "group")
+			v.group = root.scope
+			v.label = labelText(title)
+			root.scope = &graph{dir: root.scope.dir, owner: v}
+			v.subgraph = root.scope
+			root.hasGroups = true
+			scopes = append(scopes, here)
+		case "end":
+			if root.scope == root.graph || len(f) != 1 {
+				return nil, here.errorf("unexpected end")
+			}
+			root.scope = root.scope.owner.group
+			scopes = scopes[:len(scopes)-1]
+		case "style", "classDef", "class", "linkStyle", "click":
+			root.directive(f)
+		default:
+			if err := root.statement(stmt); err != nil {
+				return nil, here.errorf("%w", err)
 			}
 		}
 	}
-	if depth != 0 {
-		return nil, fmt.Errorf("line %d: missing subgraph end", len(lines))
+	if len(scopes) != 0 {
+		return nil, scopes[len(scopes)-1].errorf("missing subgraph end")
 	}
 	if len(root.nodes) == 0 {
-		return nil, fmt.Errorf("empty flowchart")
+		return nil, lines[0].errorf("empty flowchart")
 	}
-	root.warn = nil
+
 	if len(root.styles)+len(root.rules)+len(root.classes) > 0 || root.hasGroups {
 		root.organize()
 	}
-	return root, nil
+	return root.graph, nil
 }
 
 // Each subgraph is laid out independently. Route an external edge in the
 // nearest common parent, retaining both real endpoints for the drawing.
-func (g *graph) organize() {
+func (g *flowParser) organize() {
 	nodes, edges := g.nodes, g.edges
 	g.nodes = nil
 	g.edges = nil
 	for _, v := range nodes {
-		v.outgoing = nil
 		v.group.nodes = append(v.group.nodes, v)
-		v.style = g.rules["default"]
+		style := g.rules["default"]
 		for _, name := range g.classes[v.id] {
-			v.style.merge(g.rules[name])
+			style.merge(g.rules[name])
 		}
-		v.style.merge(g.styles[v.id])
+		style.merge(g.styles[v.id])
+		if style != (paint{}) {
+			v.style = &style
+		}
 	}
 	for _, e := range edges {
 		a, z := e.from, e.to
@@ -217,11 +122,10 @@ func (g *graph) organize() {
 		}
 		e.from, e.to = ancestors[z.group], z
 		z.group.edges = append(z.group.edges, e)
-		e.from.outgoing = append(e.from.outgoing, e)
 	}
 }
 
-func (g *graph) statement(s string) error {
+func (g *flowParser) statement(s string) error {
 	a, s, err := g.nodeList(s)
 	if err != nil {
 		return err
@@ -267,12 +171,12 @@ func (g *graph) statement(s string) error {
 		if err != nil {
 			return err
 		}
-		if len(g.root.edges)+len(a)*len(b) > 512 {
+		if len(g.edges)+len(a)*len(b) > 512 {
 			return fmt.Errorf("too many edges")
 		}
 		for _, v := range a {
 			for _, w := range b {
-				g.root.link(v, w, kind, label)
+				g.link(v, w, kind, label)
 			}
 		}
 		a, s = b, rest
@@ -280,7 +184,7 @@ func (g *graph) statement(s string) error {
 	return nil
 }
 
-func (g *graph) nodeList(s string) ([]*node, string, error) {
+func (g *flowParser) nodeList(s string) ([]*node, string, error) {
 	var nodes []*node
 	for {
 		v, rest, err := g.readNode(s)
@@ -313,19 +217,19 @@ func nodeID(s string) (string, string) {
 
 var shapes = [][2]string{{"(((", ")))"}, {"([", "])"}, {"((", "))"}, {"[(", ")]"}, {"[[", "]]"}, {"{{", "}}"}, {"[/", "/]"}, {"[\\", "\\]"}, {"[", "]"}, {"(", ")"}, {"{", "}"}, {">", "]"}}
 
-func (g *graph) readNode(s string) (*node, string, error) {
+func (g *flowParser) readNode(s string) (*node, string, error) {
 	id, s := nodeID(s)
 	if id == "" || len(id) > 512 {
 		return nil, "", fmt.Errorf("invalid node ID")
 	}
-	root := g.root
+	root := g
 	v := root.index[id]
 	if v == nil {
 		if len(root.nodes) >= 256 {
 			return nil, "", fmt.Errorf("too many nodes")
 		}
 		v = root.vertex(id, "[")
-		v.group = g
+		v.group = g.scope
 	}
 	if strings.HasPrefix(s, "@{") {
 		fields, rest, ok := cutOutside(s[2:], "}")

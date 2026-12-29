@@ -6,22 +6,25 @@ import (
 	"strings"
 )
 
-func parseUML(src string) (*graph, error) {
+func parseUML(lines []sourceLine) (*graph, error) {
 	g := &graph{dir: "TD", index: map[string]*node{}}
 	var mode string
 	var current *node
-	for i, line := range strings.Split(src, "\n") {
-		s := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(line), ";"))
-		if s == "" || strings.HasPrefix(s, "%%") {
+	var opening sourceLine
+	for _, ln := range lines {
+		s := ln.text
+		s = strings.TrimSpace(strings.TrimSuffix(s, ";"))
+		if s == "" {
 			continue
 		}
+
 		if len(s) > 1024 {
-			return nil, fmt.Errorf("line %d too long", i+1)
+			return nil, ln.errorf("line too long")
 		}
 		if mode == "" {
 			mode = s
 			if mode != "classDiagram" && mode != "stateDiagram" && mode != "stateDiagram-v2" {
-				return nil, fmt.Errorf("invalid diagram declaration")
+				return nil, ln.errorf("invalid diagram declaration")
 			}
 			continue
 		}
@@ -31,7 +34,7 @@ func parseUML(src string) (*graph, error) {
 				continue
 			}
 			if strings.ContainsAny(s, "{}") {
-				return nil, fmt.Errorf("line %d: nested class", i+1)
+				return nil, ln.errorf("nested class")
 			}
 			current.member(s)
 			continue
@@ -42,26 +45,29 @@ func parseUML(src string) (*graph, error) {
 			case "TB", "TD", "BT", "LR", "RL":
 				continue
 			}
-			return nil, fmt.Errorf("line %d: invalid direction", i+1)
+			return nil, ln.errorf("invalid direction")
 		}
 		var err error
 		if mode == "classDiagram" {
 			current, err = g.classLine(s)
+			if current != nil {
+				opening = ln
+			}
 		} else {
 			err = g.stateLine(s)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("line %d: %w", i+1, err)
+			return nil, ln.errorf("%w", err)
 		}
 		if len(g.nodes) > 256 || len(g.edges) > 512 {
-			return nil, fmt.Errorf("diagram too large")
+			return nil, ln.errorf("diagram too large")
 		}
 	}
 	if current != nil {
-		return nil, fmt.Errorf("unclosed class")
+		return nil, opening.errorf("unclosed class")
 	}
 	if len(g.nodes) == 0 {
-		return nil, fmt.Errorf("empty diagram")
+		return nil, lines[0].errorf("empty diagram")
 	}
 	return g, nil
 }
@@ -70,11 +76,13 @@ var identifier = regexp.MustCompile(`^[\pL\pN_-]+$`)
 var classDecl = regexp.MustCompile(`^class\s+([\pL\pN_-]+)(?:\["([^"]+)"\])?\s*(\{)?$`)
 var relation = regexp.MustCompile(`^([\pL\pN_-]+?)\s*(?:"([^"]+)"\s*)?(<\|--|--\|>|<\|\.\.|\.\.\|>|\*--|--\*|o--|--o|<--|-->|<\.\.|\.\.>|--|\.\.)\s*(?:"([^"]+)"\s*)?([\pL\pN_-]+)$`)
 
+type classMembers struct{ attributes, methods []string }
+
 func (v *node) member(s string) {
 	if strings.Contains(s, "(") {
-		v.methods = append(v.methods, s)
+		v.class.methods = append(v.class.methods, s)
 	} else {
-		v.attributes = append(v.attributes, s)
+		v.class.attributes = append(v.class.attributes, s)
 	}
 }
 

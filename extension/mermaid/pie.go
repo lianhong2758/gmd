@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/mermaid/internal/draw"
 )
 
 type slice struct {
@@ -21,20 +22,18 @@ type pieChart struct {
 	total    float64
 }
 
-func parsePie(src string) (*pieChart, error) {
+func parsePie(lines []sourceLine) (*pieChart, error) {
 	p := &pieChart{}
 	header := false
-	for i, line := range strings.Split(src, "\n") {
-		s := strings.TrimSpace(line)
-		if s == "" || strings.HasPrefix(s, "%%") {
-			continue
-		}
+	for _, ln := range lines {
+		s := ln.text
+
 		if len(s) > 1024 {
-			return nil, fmt.Errorf("line %d too long", i+1)
+			return nil, ln.errorf("line too long")
 		}
 		if !header {
 			if s != "pie" && !strings.HasPrefix(s, "pie ") {
-				return nil, fmt.Errorf("expected pie")
+				return nil, ln.errorf("expected pie")
 			}
 			header = true
 			s = strings.TrimSpace(s[3:])
@@ -52,25 +51,25 @@ func parsePie(src string) (*pieChart, error) {
 		}
 		pos := strings.LastIndexByte(s, ':')
 		if pos < 1 || s[0] != '"' {
-			return nil, fmt.Errorf("line %d: expected quoted label and value", i+1)
+			return nil, ln.errorf("expected quoted label and value")
 		}
 		num := s[pos+1:]
 		label, err := strconv.Unquote(strings.TrimSpace(s[:pos]))
 		if err != nil || strings.TrimSpace(label) == "" || strings.ContainsAny(label, "\n\r") {
-			return nil, fmt.Errorf("line %d: invalid label", i+1)
+			return nil, ln.errorf("invalid label")
 		}
 		value, err := strconv.ParseFloat(strings.TrimSpace(num), 64)
 		if err != nil || !(value > 0) || math.IsInf(value, 0) {
-			return nil, fmt.Errorf("line %d: expected a positive value", i+1)
+			return nil, ln.errorf("expected a positive value")
 		}
 		p.total += value
 		p.slices = append(p.slices, slice{label, value})
 		if len(p.slices) > 64 || math.IsInf(p.total, 0) {
-			return nil, fmt.Errorf("pie exceeds size limit")
+			return nil, ln.errorf("pie exceeds size limit")
 		}
 	}
 	if len(p.slices) == 0 {
-		return nil, fmt.Errorf("empty pie")
+		return nil, lines[0].errorf("empty pie")
 	}
 	return p, nil
 }
@@ -116,10 +115,9 @@ func (p *pieChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 	if p.title != "" {
 		b.DrawText((width-titleW)/2, 0, p.title, size*1.2, t.Text)
 	}
-	palette := []string{"#2563b8", "#087e76", "#a45a16", "#7754b3", "#be435c", "#426380", "#537d2b", "#9d476e"}
 	start := -math.Pi / 2
 	for i, item := range p.slices {
-		color := palette[i%len(palette)]
+		color := draw.PieColor(i)
 		portion := item.value / p.total
 		sweep := portion * 2 * math.Pi
 		pos := func(angle, rad float64) point { return point{X: cx + math.Cos(angle)*rad, Y: cy + math.Sin(angle)*rad} }
@@ -134,17 +132,16 @@ func (p *pieChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 		}
 		if portion >= .1 {
 			pct := fmt.Sprintf("%.0f%%", portion*100)
-			w, h := c.MeasureText(pct, size*.9)
+
 			center := pos(start+sweep/2, r*.63)
 			if len(p.slices) == 1 {
 				center = pts[0]
 			}
-			b.DrawText(center.X-w/2, center.Y-h/2, pct, size*.9, "#ffffff")
+			draw.Centered(b, c, pct, center.X, center.Y, size*.9, "#ffffff")
 		}
 		y := ly + (float64(i)+.5)*row
 		b.DrawRect(gmd.Rect{X: lx, Y: y - 7, Width: 14, Height: 14, Radius: 3, Color: color})
-		_, h := c.MeasureText(labels[i], size)
-		b.DrawText(lx+25, y-h/2, labels[i], size, t.Text)
+		draw.Label(b, c, labels[i], lx+25, y, size, t.Text)
 		start += sweep
 	}
 	return b, nil
