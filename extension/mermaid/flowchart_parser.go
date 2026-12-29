@@ -60,20 +60,27 @@ func (g *graph) statement(s string) error {
 				break
 			}
 		}
-		if kind == "" {
-			return fmt.Errorf("expected -->, --- or -.->")
-		}
 		var label string
-		if strings.HasPrefix(s, "|") {
+		if kind == "" {
+			if !strings.HasPrefix(s, "--") {
+				return fmt.Errorf("expected -->, --- or -.->")
+			}
+			var ok bool
+			label, s, ok = strings.Cut(s[2:], "-->")
+			if !ok || strings.TrimSpace(label) == "" {
+				return fmt.Errorf("expected -- label -->")
+			}
+			kind = "-->"
+		} else if strings.HasPrefix(s, "|") {
 			var ok bool
 			label, s, ok = strings.Cut(s[1:], "|")
 			if !ok {
 				return fmt.Errorf("unterminated edge label")
 			}
-			if len(label) > 512 {
-				return fmt.Errorf("edge label too long")
-			}
-			label = strings.TrimSpace(label)
+		}
+		label = strings.TrimSpace(label)
+		if len(label) > 512 {
+			return fmt.Errorf("edge label too long")
 		}
 		b, rest, err := g.readNode(strings.TrimSpace(s))
 		if err != nil {
