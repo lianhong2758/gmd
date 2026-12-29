@@ -1,6 +1,7 @@
 package gmd
 
 import (
+	"bytes"
 	"fmt"
 	"math"
 	"strconv"
@@ -99,6 +100,8 @@ type RenderContext struct {
 	Width, FontSize float64
 	Theme           Theme
 	l               *layout
+	sourceStart     int
+	sourceOffset    int
 }
 
 // InlineBox shares the drawing API of Block. Baseline is measured from the top.
@@ -228,8 +231,27 @@ func (b *Block) DrawEllipse(r Rect) {
 	b.DrawPolygon(pts[:], r.Color)
 }
 
-func (l *layout) extended(ext FenceExtension, lang, src string, w float64) box {
-	c := &RenderContext{Width: w, FontSize: l.theme.BaseFontSize, Theme: l.theme, l: l}
+// SourceLine maps a one-based fence line to its Markdown line.
+func (c *RenderContext) SourceLine(line int) int {
+	if c.l == nil {
+		return line
+	}
+	if c.sourceStart > 0 {
+		c.sourceOffset = bytes.Count(c.l.src[:c.sourceStart], []byte("\n"))
+		c.sourceStart = 0
+	}
+	return line + c.sourceOffset
+}
+
+// Warn reports a recoverable rendering problem through Options.Warn or Strict.
+func (c *RenderContext) Warn(err error) {
+	if c.l != nil && err != nil {
+		c.l.issue(err)
+	}
+}
+
+func (l *layout) extended(ext FenceExtension, lang, src string, w float64, start int) box {
+	c := &RenderContext{Width: w, FontSize: l.theme.BaseFontSize, Theme: l.theme, l: l, sourceStart: start}
 	raw, err := c.unpack(ext.Render(c, src))
 	if err == nil {
 		b := raw.fit(w)

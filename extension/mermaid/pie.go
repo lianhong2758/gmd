@@ -75,11 +75,7 @@ func parsePie(src string) (*pieChart, error) {
 	return p, nil
 }
 
-func renderPie(c *gmd.RenderContext, src string) (*gmd.Block, error) {
-	p, err := parsePie(src)
-	if err != nil {
-		return nil, err
-	}
+func (p *pieChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 	t := c.Theme
 	size := t.BaseFontSize * .84
 	row := size * 1.8

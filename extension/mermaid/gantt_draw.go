@@ -8,7 +8,7 @@ import (
 	"github.com/lianhong2758/gmd"
 )
 
-func (c *chart) draw(ctx *gmd.RenderContext) (*gmd.Block, error) {
+func (c *chart) draw(ctx *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 	t := ctx.Theme
 	size := t.BaseFontSize * .82
 	row := size * 2.3

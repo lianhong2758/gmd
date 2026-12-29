@@ -90,7 +90,11 @@ func (l *layout) blocks(parent ast.Node, w float64, depth int) box {
 				raw.Write(seg.Value(l.src))
 			}
 			if handler := l.extensions.fences[lang]; handler != nil {
-				b = l.extended(handler, lang, raw.String(), w)
+				start := 0
+				if n.Lines().Len() > 0 {
+					start = n.Lines().At(0).Start
+				}
+				b = l.extended(handler, lang, raw.String(), w, start)
 			} else {
 				b = l.code(raw.String(), lang, w)
 			}

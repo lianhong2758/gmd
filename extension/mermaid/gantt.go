@@ -5,8 +5,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/lianhong2758/gmd"
 )
 
 type task struct {
@@ -172,12 +170,4 @@ func (c *chart) resolve(t *task) error {
 	}
 	t.visiting = false
 	return nil
-}
-
-func renderGantt(ctx *gmd.RenderContext, src string) (*gmd.Block, error) {
-	chart, err := parseGantt(src)
-	if err != nil {
-		return nil, err
-	}
-	return chart.draw(ctx)
 }

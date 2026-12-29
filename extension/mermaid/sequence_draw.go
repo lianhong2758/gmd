@@ -7,7 +7,7 @@ import (
 	"github.com/lianhong2758/gmd"
 )
 
-func (d *sequenceDiagram) draw(c *gmd.RenderContext) (*gmd.Block, error) {
+func (d *sequenceDiagram) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 	t := c.Theme
 	size := t.BaseFontSize * .85
 	headW, headH := 100., size*2.3
@@ -20,9 +20,15 @@ func (d *sequenceDiagram) draw(c *gmd.RenderContext) (*gmd.Block, error) {
 	right := 0.
 	row := size * 2.9
 	height := headH*2 + 24
+	frameW, inset := 0., 0.
 	for _, e := range d.events {
 		w, h := c.MeasureText(e.text, size)
 		row = max(row, h+30)
+		if e.fragment != "" {
+			inset = max(inset, float64(e.depth+1)*10)
+			frameW = max(frameW, w+48+2*inset)
+			continue
+		}
 		n := max(e.from, e.to) - min(e.from, e.to)
 		if n > 0 {
 			step = max(step, (w+44)/float64(n))
@@ -37,7 +43,7 @@ func (d *sequenceDiagram) draw(c *gmd.RenderContext) (*gmd.Block, error) {
 	}
 	step = max(step, headW+32)
 	if len(d.labels) > 1 {
-		step = max(step, min(260, (c.Width-headW-right-8)/float64(len(d.labels)-1)))
+		step = max(step, min(260, (c.Width-headW-right-8-2*inset)/float64(len(d.labels)-1)))
 	}
 	height += row * float64(len(d.events))
 	for _, e := range d.events {
@@ -45,12 +51,13 @@ func (d *sequenceDiagram) draw(c *gmd.RenderContext) (*gmd.Block, error) {
 			height += 24
 		}
 	}
-	width := headW + float64(len(d.labels)-1)*step + right + 8
+	base := headW + float64(len(d.labels)-1)*step + right + 8
+	width := max(frameW, base+2*inset)
 	if width > c.Width && size*c.Width/width < 3 {
 		return nil, fmt.Errorf("sequence too wide")
 	}
 	b := c.NewBlock(width, height)
-	x := func(i int) float64 { return 4 + headW/2 + float64(i)*step }
+	x := func(i int) float64 { return (width-base)/2 + 4 + headW/2 + float64(i)*step }
 	text := func(s string, cx, cy float64) {
 		w, h := c.MeasureText(s, size)
 		b.DrawText(cx-w/2, cy-h/2, s, size, t.Text)
@@ -64,6 +71,34 @@ func (d *sequenceDiagram) draw(c *gmd.RenderContext) (*gmd.Block, error) {
 		for y := headH; y < height-headH; y += 11 {
 			b.DrawRect(gmd.Rect{X: x(i) - .75, Y: y, Width: 1.5, Height: min(6, height-headH-y), Color: t.MutedText})
 		}
+	}
+	// Fragment borders share the same event positions as message arrows.
+	top := headH + 12
+	var frames []float64
+	for _, e := range d.events {
+		l := 3 + float64(e.depth)*10
+		r := width - l
+		switch e.fragment {
+		case "":
+			if e.from == e.to && e.arrow != "" {
+				top += 24
+			}
+		case "end":
+			y0 := frames[len(frames)-1]
+			frames = frames[:len(frames)-1]
+			for _, x := range []float64{l, r} {
+				b.DrawLine(point{X: x, Y: y0}, point{X: x, Y: top + row/2}, 1.5, t.MutedText)
+			}
+			b.DrawLine(point{X: l, Y: top + row/2}, point{X: r, Y: top + row/2}, 1.5, t.MutedText)
+		case "else", "and", "option":
+			for x := l; x < r; x += 12 {
+				b.DrawLine(point{X: x, Y: top + 3}, point{X: min(r, x+7), Y: top + 3}, 1.5, t.MutedText)
+			}
+		default:
+			frames = append(frames, top+3)
+			b.DrawLine(point{X: l, Y: top + 3}, point{X: r, Y: top + 3}, 1.5, t.MutedText)
+		}
+		top += row
 	}
 	// Paint activation spans behind the messages.
 	// 激活条先于消息绘制。
@@ -96,6 +131,15 @@ func (d *sequenceDiagram) draw(c *gmd.RenderContext) (*gmd.Block, error) {
 	for _, e := range d.events {
 		a, z := x(e.from), x(e.to)
 		w, h := c.MeasureText(e.text, size)
+		if e.fragment != "" {
+			if e.fragment != "end" {
+				left := 4 + float64(e.depth)*10
+				b.DrawRect(gmd.Rect{X: left, Y: y + 4, Width: w + 22, Height: h + 12, Radius: 3, Color: t.InlineCode})
+				b.DrawText(left+11, y+10, e.text, size, t.Text)
+			}
+			y += row
+			continue
+		}
 		if e.arrow == "" {
 			mid := (a + z) / 2
 			b.DrawRect(gmd.Rect{X: mid - w/2 - 10, Y: y + (row-h)/2 - 6, Width: w + 20, Height: h + 12, Radius: 4, Color: t.InlineCode})

@@ -4,6 +4,8 @@ package mermaid
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/lianhong2758/gmd"
@@ -23,14 +25,76 @@ func New(options ...Options) gmd.FenceExtension {
 	}
 	return renderer{o}
 }
+
 func (renderer) Name() string { return "mermaid" }
 func (renderer) Languages() []string {
-	return []string{"mermaid", "flowchart", "sequence", "sequencediagram", "gantt", "classdiagram", "statediagram", "statediagram-v2", "pie"}
+	return []string{"mermaid", "flowchart", "sequence", "sequencediagram", "gantt", "classdiagram", "statediagram", "statediagram-v2", "pie", "xychart", "xychart-beta", "erdiagram", "mindmap"}
 }
 
 func (r renderer) Render(ctx *gmd.RenderContext, src string) (*gmd.Block, error) {
 	if len(src) > 65536 {
 		return nil, fmt.Errorf("diagram exceeds 64 KiB")
+	}
+	root, err := parseDiagram(src, func(err error) { ctx.Warn(fmt.Errorf("mermaid: %w", diagnostic(ctx, src, err))) })
+	if err != nil {
+		return nil, diagnostic(ctx, src, err)
+	}
+	block, err := root.draw(ctx, r.options)
+	if err != nil {
+		return nil, diagnostic(ctx, src, err)
+	}
+	return block, nil
+}
+
+var lineError = regexp.MustCompile("^line ([0-9]+)")
+
+func diagnostic(ctx *gmd.RenderContext, src string, err error) error {
+	n := 1
+	if m := lineError.FindStringSubmatch(err.Error()); m != nil {
+		n, _ = strconv.Atoi(m[1])
+	}
+	lines := strings.Split(src, "\n")
+	if n < 1 || n > len(lines) {
+		return err
+	}
+	return fmt.Errorf("Markdown line %d (%.120s): %w", ctx.SourceLine(n), strings.TrimSpace(lines[n-1]), err)
+}
+
+// Each diagram has a typed root. Graph layout writes coordinates to its nodes,
+// so parsed roots are local to one Render call.
+type diagramRoot interface {
+	draw(*gmd.RenderContext, Options) (*gmd.Block, error)
+}
+
+func parseDiagram(src string, warn func(error)) (diagramRoot, error) {
+	if strings.HasPrefix(strings.TrimSpace(src), "---") || strings.Contains(src, "%%{") || strings.Contains(src, "\n---\n") {
+		// Preserve source line numbers while skipping metadata and init directives.
+		lines := strings.Split(src, "\n")
+		metadata, init, started := false, false, false
+		for i, line := range lines {
+			s := strings.TrimSpace(line)
+			if !started && s == "---" {
+				metadata = !metadata
+				lines[i] = ""
+				continue
+			}
+			if metadata {
+				lines[i] = ""
+				continue
+			}
+			if init || strings.HasPrefix(s, "%%{") {
+				init = !strings.HasSuffix(s, "}%%")
+				lines[i] = ""
+				continue
+			}
+			if s != "" && !strings.HasPrefix(s, "%%") {
+				started = true
+			}
+		}
+		if metadata || init {
+			return nil, fmt.Errorf("unclosed Mermaid metadata")
+		}
+		src = strings.Join(lines, "\n")
 	}
 	for line := range strings.Lines(src) {
 		line = strings.TrimSpace(line)
@@ -44,15 +108,21 @@ func (r renderer) Render(ctx *gmd.RenderContext, src string) (*gmd.Block, error)
 		}
 		switch fields[0] {
 		case "flowchart", "graph":
-			return r.renderGraph(ctx, parseFlowchart, src)
+			return parseFlow(src, warn)
+		case "xychart", "xychart-beta":
+			return parseXY(src)
+		case "erDiagram":
+			return parseER(src)
+		case "mindmap":
+			return parseMindmap(src)
 		case "classDiagram", "stateDiagram", "stateDiagram-v2":
-			return r.renderGraph(ctx, parseUML, src)
+			return parseUML(src)
 		case "sequenceDiagram":
-			return renderSequence(ctx, src)
+			return parseSequence(src)
 		case "pie":
-			return renderPie(ctx, src)
+			return parsePie(src)
 		case "gantt":
-			return renderGantt(ctx, src)
+			return parseGantt(src)
 		default:
 			return nil, fmt.Errorf("unsupported Mermaid diagram %q", fields[0])
 		}

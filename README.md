@@ -122,7 +122,7 @@ func main() {
 
 ### Mermaid 图表（实验性）
 
-CLI 默认启用 [Mermaid 扩展](extension/mermaid/)，在同一文档中支持流程图、序列图、类图、状态图、甘特图和饼图，见[六种图表混排示例](example/diagrams.md)。原来分别导入的三个图表包已合并，迁移时只注册一次 `mermaid.New()`。Go 库按渲染器显式注册，未注册时显示普通代码块。二级包不保证语法兼容性或绘制准确性。
+CLI 默认启用 [Mermaid 扩展](extension/mermaid/)，在同一文档中支持流程图、序列图、类图、状态图、甘特图、饼图、XY 图、实体关系图和思维导图，见[基础示例](example/diagrams.md)和[扩展示例](example/mermaid_extended.md)。原来分别导入的三个图表包已合并，迁移时只注册一次 `mermaid.New()`。Go 库按渲染器显式注册，未注册时显示普通代码块。二级包不保证语法兼容性或绘制准确性。
 
 ```go
 import (
@@ -152,8 +152,14 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 ```
 
 - 在 `mermaid` 或 `flowchart` 围栏中以 `flowchart` 或 `graph` 加方向开头。支持 `TD`、`TB`、`BT`、`LR`、`RL`，节点可写为 `A[x]`、`A(x)`、`A([x])`、`A{x}`、`A((x))`。支持 `-->`、`---`、`-.->`、条件标签、链式连接和单独一行的 `%%` 注释。
-- 可用 `mermaid.New(mermaid.Options{NodeGap: 36, RankGap: 56, FontSize: 18, LineWidth: 2})` 调整间距、字号和线宽。图形沿用主题和字体，居中并按需缩小。每图最多 64 KiB、256 个节点、512 条边。复杂回路可能交叉或重叠，不支持子图和样式指令。
-- 时序图在 `mermaid` 或 `sequence` 围栏中以 `sequenceDiagram` 开头。支持 `participant A as 客户端`、`autonumber`、`A->>+B: 请求`、`B-->>-A: 返回`、自调用和 `Note over A,B: 说明`。不支持 `alt`、`loop` 等组合片段。每图最多 24 个参与者、256 条消息或注释。
+- 可用 `mermaid.New(mermaid.Options{NodeGap: 36, RankGap: 56, FontSize: 18, LineWidth: 2})` 调整间距、字号和线宽。图形沿用主题和字体，居中并按需缩小。每图最多 64 KiB、256 个节点、512 条边。复杂回路和跨组连线可能交叉或重叠。
+- 流程图方向不区分大小写。支持嵌套的 `subgraph id[标题]`、组内 `direction LR`、`A & B --> C & D`、`==>`、`<-->`、`-- 是 -->`、`-. 否 .->`。标签可用双引号保护分号和括号，用 `<br/>` 换行。
+- 形状包括 `A[(数据库)]`、`B[[子程序]]`、`C{{六边形}}`、`D[/输入/]`、`E>说明]`、`F@{ shape: cyl, label: "存储" }` 等。`fa:fa-user`、`fa:fa-server`、`fa:fa-database`、`fa:fa-check` 和 `fa:fa-times` 在标签开头显示为内置简图。
+- `style`、`classDef`、`class` 和 `:::` 支持 `fill`、`stroke`、`color` 和 `stroke-width`。`linkStyle` 可针对已声明的连线设置颜色、宽度和虚线。颜色可用三位或六位十六进制值及部分英文色名。
+- `xychart` 和 `xychart-beta` 支持 `horizontal`、`title`、分类或数值 X 轴、数值 Y 轴及多组 `bar` 和 `line`。每图最多 16 组，每组最多 256 个数值，各组长度须一致。
+- `erDiagram` 支持实体、别名、逐行属性、PK/FK/UK、注释及 `USER ||--o{ ORDER : places` 一类的基数关系。`mindmap` 根据缩进绘制单根树，允许不同分支使用相同文字。
+- 跳过 Mermaid 围栏内的 YAML 前置配置与初始化指令。遇到无法应用的样式或未知 `@{shape: ...}` 时通过 `Options.Warn` 提示并保留图形，结构错误回退到代码块。`Options.Strict` 将警告视为错误。带行号的解析错误会同时标明 Markdown 原文位置。
+- 时序图在 `mermaid` 或 `sequence` 围栏中以 `sequenceDiagram` 开头。支持 `participant A as 客户端`、`autonumber`、`A->>+B: 请求`、`B-->>-A: 返回`、自调用和 `Note over A,B: 说明`。支持嵌套的 `alt/else`、`loop`、`opt`、`par/and`、`critical/option` 和 `break`，用 `end` 结束。每图最多 24 个参与者、256 个事件（含片段标记），最多嵌套 12 层。
 - 甘特图在 `mermaid` 或 `gantt` 围栏中以 `gantt` 开头。支持 `title`、`section`、`YYYY-MM-DD` 日期、按天或周计算的工期、`done`、`active`、`crit` 和零工期里程碑。例如 `开发 :active, dev, 2026-12-01, 1w` 和 `上线 :milestone, after dev, 0d`。任务必须写明起始日期或 `after` 依赖，结束日期不含当天，不排除周末。每图最多 256 个任务。
 - 类图用 `classDiagram` 声明。支持类成员块、`Order : +submit()`、继承、实现、组合、聚合、关联、依赖和关系标签。多重性合并显示在关系文字中。暂不支持命名空间。
 - 状态图用 `stateDiagram-v2` 或 `stateDiagram` 声明。支持 `[*]` 起止节点、`state "待付款" as Pending`、`Pending --> Paid : 支付成功` 和 `direction LR`，暂不支持复合状态。
