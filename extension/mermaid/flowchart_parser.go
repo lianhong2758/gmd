@@ -24,9 +24,9 @@ func parseFlowchart(src string) (*graph, error) {
 				if len(f) != 2 || (f[0] != "flowchart" && f[0] != "graph") {
 					return nil, fmt.Errorf("expected flowchart or graph declaration")
 				}
-				switch f[1] {
+				switch dir := strings.ToUpper(f[1]); dir {
 				case "TD", "TB", "LR", "RL", "BT":
-					g.dir = f[1]
+					g.dir = dir
 				default:
 					return nil, fmt.Errorf("unknown direction %q", f[1])
 				}
