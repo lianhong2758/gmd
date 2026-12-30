@@ -216,7 +216,9 @@ func (p *flow) inline(parent ast.Node, base style) {
 			continue
 		case *ast.Image:
 			src := string(util.UnescapePunctuations(v.Destination))
-			b, ok := p.picture(src, p.result.w)
+			attr, _ := v.AttributeString("gmd-size")
+			size, _ := attr.(imageSize)
+			b, ok := p.picture(src, p.result.w, size)
 			if ok {
 				if n.PreviousSibling() == nil && n.NextSibling() == nil && p.align == ext.AlignNone {
 					p.display(b)

@@ -1,14 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 286" width="760" height="286" font-family="Arial, Microsoft YaHei, sans-serif" font-size="17" fill="#172b42">
-<rect width="760" height="286" rx="12" fill="#f3f6fa"/>
-<rect x="26" y="20" width="15" height="15" rx="3" fill="#425776"/><text x="50" y="34">Extensions off</text>
-<rect x="226" y="20" width="15" height="15" rx="3" fill="#00796b"/><text x="250" y="34">LaTeX + Mermaid</text>
-<path d="M24 49H736" stroke="#d5dfe9"/><text x="26" y="89" font-weight="600">Time per render</text>
-<rect x="234" y="60" width="339" height="17" rx="3" fill="#425776"/><text x="585" y="75">24.04 ms</text>
-<rect x="234" y="86" width="360" height="17" rx="3" fill="#00796b"/><text x="606" y="101">25.50 ms</text>
-<path d="M24 125H736" stroke="#d5dfe9"/><text x="26" y="165" font-weight="600">Time per million pixels</text>
-<rect x="234" y="136" width="360" height="17" rx="3" fill="#425776"/><text x="606" y="151">6.07 ms</text>
-<rect x="234" y="162" width="349" height="17" rx="3" fill="#00796b"/><text x="595" y="177">5.89 ms</text>
-<path d="M24 201H736" stroke="#d5dfe9"/><text x="26" y="241" font-weight="600">Allocated per render</text>
-<rect x="234" y="212" width="335" height="17" rx="3" fill="#425776"/><text x="581" y="227">26.42 MiB</text>
-<rect x="234" y="238" width="360" height="17" rx="3" fill="#00796b"/><text x="606" y="253">28.43 MiB</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="804" viewBox="0 0 880 804" role="img" aria-labelledby="title desc" font-family="Arial, Microsoft YaHei, sans-serif" font-size="17" fill="#192f47">
+<title id="title">Markdown rendering stress test</title>
+<desc id="desc">Time, CPU, memory and garbage collection with extensions off and with LaTeX and Mermaid enabled.</desc>
+<rect x="0" y="0" width="880" height="804" rx="16" fill="#f4f7fb"/>
+<text x="28" y="39" text-anchor="start" font-size="24" font-weight="700" fill="#192f47">Rendering stress test</text>
+<text x="852" y="38" text-anchor="end" font-size="16" font-weight="400" fill="#415876">1 warm-up + 100 timed renders per run</text>
+<rect x="28" y="59" width="14" height="14" rx="3" fill="#435878"/>
+<text x="51" y="72" text-anchor="start" font-size="16" font-weight="600" fill="#435878">Extensions off</text>
+<rect x="224" y="59" width="14" height="14" rx="3" fill="#00796b"/>
+<text x="247" y="72" text-anchor="start" font-size="16" font-weight="600" fill="#00796b">LaTeX + Mermaid</text>
+<text x="852" y="72" text-anchor="end" font-size="15" font-weight="400" fill="#516781">Changes relative to extensions off</text>
+<rect x="28" y="88" width="824" height="1" rx="0" fill="#d7e0ed"/>
+<text x="28" y="127" text-anchor="start" font-size="17" font-weight="600" fill="#192f47">Time per render</text>
+<rect x="232" y="100" width="336" height="16" rx="3" fill="#435878"/>
+<text x="604" y="114" text-anchor="start" font-size="16" font-weight="600" fill="#435878">24.04 ms</text>
+<rect x="232" y="124" width="356" height="16" rx="3" fill="#00796b"/>
+<text x="604" y="138" text-anchor="start" font-size="16" font-weight="600" fill="#00796b">25.50 ms</text>
+<text x="845" y="127" text-anchor="end" font-size="17" font-weight="600" fill="#192f47">+6.1%</text>
+<rect x="28" y="153" width="824" height="1" rx="0" fill="#d7e0ed"/>
+<text x="28" y="192" text-anchor="start" font-size="17" font-weight="600" fill="#192f47">Time per megapixel</text>
+<rect x="232" y="165" width="356" height="16" rx="3" fill="#435878"/>
+<text x="604" y="179" text-anchor="start" font-size="16" font-weight="600" fill="#435878">6.07 ms</text>
+<rect x="232" y="189" width="345" height="16" rx="3" fill="#00796b"/>
+<text x="604" y="203" text-anchor="start" font-size="16" font-weight="600" fill="#00796b">5.89 ms</text>
+<text x="845" y="192" text-anchor="end" font-size="17" font-weight="600" fill="#192f47">−2.95%</text>
+<rect x="28" y="218" width="824" height="1" rx="0" fill="#d7e0ed"/>
+<text x="28" y="257" text-anchor="start" font-size="17" font-weight="600" fill="#192f47">Allocated per render</text>
+<rect x="232" y="230" width="331" height="16" rx="3" fill="#435878"/>
+<text x="604" y="244" text-anchor="start" font-size="16" font-weight="600" fill="#435878">26.42 MiB</text>
+<rect x="232" y="254" width="356" height="16" rx="3" fill="#00796b"/>
+<text x="604" y="268" text-anchor="start" font-size="16" font-weight="600" fill="#00796b">28.43 MiB</text>
+<text x="845" y="257" text-anchor="end" font-size="17" font-weight="600" fill="#192f47">+7.6%</text>
+<rect x="20" y="289" width="840" height="40" rx="6" fill="#e1e9f3"/>
+<text x="32" y="315" text-anchor="start" font-size="16" font-weight="700" fill="#192f47">Metric</text>
+<text x="462" y="315" text-anchor="end" font-size="16" font-weight="700" fill="#435878">Extensions off</text>
+<text x="706" y="315" text-anchor="end" font-size="16" font-weight="700" fill="#00796b">LaTeX + Mermaid</text>
+<text x="846" y="315" text-anchor="end" font-size="16" font-weight="700" fill="#192f47">Change</text>
+<rect x="20" y="329" width="840" height="40" rx="0" fill="#ffffff"/>
+<text x="32" y="355" text-anchor="start" font-size="17" font-weight="400" fill="#192f47">Image dimensions</text>
+<text x="462" y="355" text-anchor="end" font-size="17" font-weight="400" fill="#435878">1200 × 3302 px</text>
+<text x="706" y="355" text-anchor="end" font-size="17" font-weight="400" fill="#00796b">1200 × 3609 px</text>
+<text x="846" y="355" text-anchor="end" font-size="16" font-weight="400" fill="#415876">+9.3% pixels</text>
+<text x="32" y="395" text-anchor="start" font-size="17" font-weight="400" fill="#192f47">Elapsed time</text>
+<text x="462" y="395" text-anchor="end" font-size="17" font-weight="400" fill="#435878">2.404 s</text>
+<text x="706" y="395" text-anchor="end" font-size="17" font-weight="400" fill="#00796b">2.550 s</text>
+<text x="846" y="395" text-anchor="end" font-size="16" font-weight="400" fill="#415876">+6.1%</text>
+<rect x="20" y="409" width="840" height="40" rx="0" fill="#ffffff"/>
+<text x="32" y="435" text-anchor="start" font-size="17" font-weight="400" fill="#192f47">Process CPU time</text>
+<text x="462" y="435" text-anchor="end" font-size="17" font-weight="400" fill="#435878">2.734 s</text>
+<text x="706" y="435" text-anchor="end" font-size="17" font-weight="400" fill="#00796b">2.656 s</text>
+<text x="846" y="435" text-anchor="end" font-size="16" font-weight="400" fill="#415876">−2.9%</text>
+<text x="32" y="475" text-anchor="start" font-size="17" font-weight="400" fill="#192f47">CPU (100% = one core)</text>
+<text x="462" y="475" text-anchor="end" font-size="17" font-weight="400" fill="#435878">113.7%</text>
+<text x="706" y="475" text-anchor="end" font-size="17" font-weight="400" fill="#00796b">104.2%</text>
+<text x="846" y="475" text-anchor="end" font-size="16" font-weight="400" fill="#415876">−9.5 pp</text>
+<rect x="20" y="489" width="840" height="40" rx="0" fill="#ffffff"/>
+<text x="32" y="515" text-anchor="start" font-size="17" font-weight="400" fill="#192f47">Total allocations</text>
+<text x="462" y="515" text-anchor="end" font-size="17" font-weight="400" fill="#435878">2642.05 MiB</text>
+<text x="706" y="515" text-anchor="end" font-size="17" font-weight="400" fill="#00796b">2842.59 MiB</text>
+<text x="846" y="515" text-anchor="end" font-size="16" font-weight="400" fill="#415876">+7.6%</text>
+<text x="32" y="555" text-anchor="start" font-size="17" font-weight="400" fill="#192f47">Go heap (start → end)</text>
+<text x="462" y="555" text-anchor="end" font-size="17" font-weight="400" fill="#435878">1.73 → 27.86 MiB</text>
+<text x="706" y="555" text-anchor="end" font-size="17" font-weight="400" fill="#00796b">1.78 → 29.73 MiB</text>
+<text x="846" y="555" text-anchor="end" font-size="16" font-weight="400" fill="#415876">—</text>
+<rect x="20" y="569" width="840" height="40" rx="0" fill="#ffffff"/>
+<text x="32" y="595" text-anchor="start" font-size="17" font-weight="400" fill="#192f47">Peak sampled Go heap</text>
+<text x="462" y="595" text-anchor="end" font-size="17" font-weight="400" fill="#435878">53.96 MiB</text>
+<text x="706" y="595" text-anchor="end" font-size="17" font-weight="400" fill="#00796b">57.35 MiB</text>
+<text x="846" y="595" text-anchor="end" font-size="16" font-weight="400" fill="#415876">+6.3%</text>
+<text x="32" y="635" text-anchor="start" font-size="17" font-weight="400" fill="#192f47">Peak sampled working set</text>
+<text x="462" y="635" text-anchor="end" font-size="17" font-weight="400" fill="#435878">79.10 MiB</text>
+<text x="706" y="635" text-anchor="end" font-size="17" font-weight="400" fill="#00796b">75.48 MiB</text>
+<text x="846" y="635" text-anchor="end" font-size="16" font-weight="400" fill="#415876">−4.6%</text>
+<rect x="20" y="649" width="840" height="40" rx="0" fill="#ffffff"/>
+<text x="32" y="675" text-anchor="start" font-size="17" font-weight="400" fill="#192f47">GC cycles</text>
+<text x="462" y="675" text-anchor="end" font-size="17" font-weight="400" fill="#435878">102</text>
+<text x="706" y="675" text-anchor="end" font-size="17" font-weight="400" fill="#00796b">101</text>
+<text x="846" y="675" text-anchor="end" font-size="16" font-weight="400" fill="#415876">−1.0%</text>
+<text x="32" y="715" text-anchor="start" font-size="17" font-weight="400" fill="#192f47">Samples incl. endpoints</text>
+<text x="462" y="715" text-anchor="end" font-size="17" font-weight="400" fill="#435878">1204</text>
+<text x="706" y="715" text-anchor="end" font-size="17" font-weight="400" fill="#00796b">1277</text>
+<text x="846" y="715" text-anchor="end" font-size="16" font-weight="400" fill="#415876">+6.1%</text>
+<rect x="28" y="730" width="824" height="1" rx="0" fill="#d7e0ed"/>
+<text x="28" y="758" text-anchor="start" font-size="15" font-weight="400" fill="#415876">Layout and rasterization only. Compare time per megapixel to account for different output heights.</text>
+<text x="28" y="782" text-anchor="start" font-size="15" font-weight="400" fill="#415876">Memory sampled every 2 ms. Short peaks may be missed.</text>
 </svg>

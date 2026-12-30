@@ -87,7 +87,7 @@ go run ./cmd -in example/report.md -out output/report.svg -theme github -width 8
 | √ | 本地位图 | ` PNG / JPEG / GIF (frame 1) / WebP ` |
 | √ | 网络图片（库需配置加载器） | ` ![alt](https://example.org/a.png) ` |
 | √ | 内嵌图片 | ` ![alt](data:image/png;base64,...) ` |
-| × | 自定义图片尺寸语法 | ` ![alt](a.png =200x100) ` |
+| √ | [自定义图片尺寸语法](example/image_alerts.md) | ` ![alt](a.png =200x100) ` |
 | × | 动画播放 | ` GIF animation ` |
 | √ | 脚注引用与定义 | ` A[^1] ↵ ↵ [^1]: Note ` |
 | × | 脚注回跳 | ` ↩ ` |
@@ -102,7 +102,7 @@ go run ./cmd -in example/report.md -out output/report.svg -theme github -width 8
 | √ | 顶层提示块 | ` > [!NOTE] ↵ > Text ` |
 | √ | 顶层技巧、重要提示 | ` > [!TIP] / > [!IMPORTANT] ` |
 | √ | 顶层警告、注意事项 | ` > [!WARNING] / > [!CAUTION] ` |
-| × | 嵌套提示块样式 | ` >> [!NOTE] ` |
+| √ | [嵌套提示块样式](example/image_alerts.md) | ` >> [!NOTE] ` |
 | × | 折叠区交互 | ` <details> / <summary> ` |
 | × | 原生 HTML 排版、CSS | ` <div style="..."> ` |
 | × | 自动目录 | ` [TOC] ` |

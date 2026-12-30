@@ -87,7 +87,7 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 | √ | Local images | ` PNG / JPEG / GIF (frame 1) / WebP ` |
 | √ | Remote images (library requires a loader) | ` ![alt](https://example.org/a.png) ` |
 | √ | Data URLs | ` ![alt](data:image/png;base64,...) ` |
-| × | Image size attributes | ` ![alt](a.png =200x100) ` |
+| √ | [Image size attributes](example/image_alerts.md) | ` ![alt](a.png =200x100) ` |
 | × | Animated images | ` GIF animation ` |
 | √ | Footnote references and definitions | ` A[^1] ↵ ↵ [^1]: Note ` |
 | × | Footnote backlinks | ` ↩ ` |
@@ -102,7 +102,7 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 | √ | Top-level alerts | ` > [!NOTE] ↵ > Text ` |
 | √ | Top-level tips and important notes | ` > [!TIP] / > [!IMPORTANT] ` |
 | √ | Top-level warnings and cautions | ` > [!WARNING] / > [!CAUTION] ` |
-| × | Nested alert styling | ` >> [!NOTE] ` |
+| √ | [Nested alert styling](example/image_alerts.md) | ` >> [!NOTE] ` |
 | × | Interactive disclosure | ` <details> / <summary> ` |
 | × | Raw HTML layout and CSS | ` <div style="..."> ` |
 | × | Generated table of contents | ` [TOC] ` |

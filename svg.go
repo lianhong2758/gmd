@@ -46,7 +46,7 @@ func (d *Document) WriteSVG(w io.Writer) error {
 }
 
 func (c *svgCanvas) DrawImage(o ImageOp) error {
-	fmt.Fprintf(c, `<image x="%.3f" y="%.3f" width="%.3f" height="%.3f" xlink:href="data:image/png;base64,`, o.X, o.Y, o.Width, o.Height)
+	fmt.Fprintf(c, `<image preserveAspectRatio="none" x="%.3f" y="%.3f" width="%.3f" height="%.3f" xlink:href="data:image/png;base64,`, o.X, o.Y, o.Width, o.Height)
 	enc := base64.NewEncoder(base64.StdEncoding, c)
 	if err := png.Encode(enc, o.Source); err != nil {
 		return err

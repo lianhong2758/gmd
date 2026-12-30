@@ -112,6 +112,8 @@ func New(o Options) (*Renderer, error) {
 		goldmark.WithExtensions(extension.Linkify, extension.Table, extension.TaskList, extension.Footnote, extension.DefinitionList),
 		goldmark.WithParserOptions(parser.WithInlineParsers(
 			util.Prioritized(inlineExtras{extension.NewStrikethroughParser()}, 150),
+			util.Prioritized(sizedImageParser{}, 160),
+			util.Prioritized(hanEmphasis{parser.NewEmphasisParser()}, 499),
 		)),
 	}
 	if len(exts.rules) > 0 {

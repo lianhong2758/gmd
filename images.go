@@ -86,7 +86,7 @@ func LoadImage(base, src string) (image.Image, error) {
 	return decodeImage(resp.Body)
 }
 
-func (l *layout) picture(src string, width float64) (box, bool) {
+func (l *layout) picture(src string, width float64, requested imageSize) (box, bool) {
 	// Cache failures too, so a table width probe and the final layout agree.
 	// 失败结果也要缓存，确保表格列宽估算与最终排版使用相同的加载结果。
 	im, ok := l.images[src]
@@ -106,7 +106,6 @@ func (l *layout) picture(src string, width float64) (box, bool) {
 		return box{}, false
 	}
 	size := im.Bounds().Size()
-	w := min(width, float64(size.X))
-	h := w * float64(size.Y) / float64(size.X)
+	w, h := requested.fit(float64(size.X), float64(size.Y), width)
 	return box{w: w, h: h, base: h, drawing: drawing{ops: []operation{{w: w, h: h, img: im}}}}, true
 }

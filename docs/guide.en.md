@@ -118,11 +118,12 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 
 | Content | Behavior |
 | --- | --- |
-| Images | PNG, JPEG, the first frame of a GIF, and WebP. Standalone images are centered. Oversized images scale down proportionally; smaller images keep their original size. |
+| Images | PNG, JPEG, the first frame of a GIF, and WebP. Standalone images are centered. Oversized images scale down proportionally; smaller images keep their original size by default. |
+| [Image sizing](../example/image_alerts.md) | `![alt](a.png =200x100)` sets both dimensions in pixels and may stretch the image. Use `=200x`, `=x100` or `=50%` for proportional sizing by width, height or percentage of available width. Use positive integers. Oversized images scale down to fit. |
 | GFM tables | Left, center, and right alignment with wrapping inside cells. No merged cells. |
 | [Definition lists](../example/lists.md) | Put the term on its own line and start each definition with `: ` on the following lines. Terms are bold. Indented definitions can contain multiple paragraphs. |
 | [Task lists](../example/lists.md) | `- [ ]`, `- [x]` and `- [X]` render as static vector checkboxes. Nested tasks are supported and ordered tasks retain their numbers. |
-| [GitHub Alerts](../example/alerts_footnotes.md) | Put `> [!NOTE]` alone on the first line of a top-level quote and follow it with quoted content. Supports NOTE, TIP, IMPORTANT, WARNING and CAUTION. |
+| [GitHub Alerts](../example/alerts_footnotes.md) | Put `> [!NOTE]` alone on the first line of a quote and follow it with quoted content. Supports NOTE, TIP, IMPORTANT, WARNING and CAUTION. Alerts can nest inside quotes and lists, e.g. `>> [!NOTE]`. |
 | [Footnotes](../example/alerts_footnotes.md) | Reference `[^id]` and define `[^id]: text`. Notes appear at the end in order of first use. Repeated references share a number. PNG and SVG omit backlinks. |
 | Code | The fence language selects the lexer. The renderer tokenizes the whole block before wrapping lines. Missing or unknown languages fall back to plain monospace text. |
 | Math | Use `$...$` or `\(...\)` inline and `$$...$$`, `\[...\]`, or `math` or `latex` fences for display math. The supported subset includes fractions, roots, scripts, sums, integrals, and matrices. TeX packages and custom macros are not supported. |

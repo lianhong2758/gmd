@@ -44,11 +44,9 @@ func (l *layout) blocks(parent ast.Node, w float64, depth int) box {
 		case *ext.FootnoteList:
 			b = l.footnotes(v, w, depth)
 		case *ast.Blockquote:
-			if depth == 0 {
-				if alert, ok := l.alertMarker(v); ok {
-					b = l.alert(v, alert, w, depth)
-					break
-				}
+			if alert, ok := l.alertMarker(v); ok {
+				b = l.alert(v, alert, w, depth)
+				break
 			}
 			dx := t.QuotePaddingX + t.QuoteBarWidth
 			child := l.blocks(v, w-dx-t.QuotePaddingX, depth+1)
