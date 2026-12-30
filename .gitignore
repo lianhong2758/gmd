@@ -9,3 +9,5 @@
 !/example/signal.png
 !/example/layout.png
 !/docs/guide*.md
+*_test.go
+!/example/*_test.go
