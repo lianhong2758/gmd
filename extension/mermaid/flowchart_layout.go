@@ -164,6 +164,9 @@ func (d *graphLayout) layout(ctx *gmd.RenderContext) {
 	if d.tree {
 		d.layoutTree()
 	}
+	if !d.tree && len(d.edges) > 0 {
+		d.routeRows(rows)
+	}
 	d.side = d.breadth
 	for _, e := range d.edges {
 		if e.back || e.to.rank != e.from.rank+1 {

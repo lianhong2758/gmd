@@ -18,6 +18,7 @@ type layoutNode struct {
 
 type layoutEdge struct {
 	*edge
+	route                    *edgeRoute
 	from, to                 *layoutNode
 	originalFrom, originalTo *layoutNode
 	back                     bool

@@ -52,10 +52,24 @@ func (d *graphLayout) draw(ctx *gmd.RenderContext) *gmd.Block {
 			} else {
 				start += a.rowDepth/2 + 18
 				end -= z.rowDepth/2 + 18
+				if r := e.route; r != nil {
+					start += r.first
+					end -= r.last
+				}
 				pts = []point{d.at(a.cross, a.along+a.depth/2), d.at(a.cross, start), d.at(lane, start), d.at(lane, end), d.at(z.cross, end), d.at(z.cross, z.along-z.depth/2)}
 			}
 			label = d.at(lane, (start+end)/2)
 			lane += 16 + span/2
+		} else if r := e.route; r != nil {
+			pts = []point{d.at(r.source, a.along+a.depth/2)}
+			if r.source != r.cross || a.child != nil {
+				pts = append(pts, d.at(r.source, r.first), d.at(r.cross, r.first))
+			}
+			if r.target != r.cross || z.child != nil {
+				pts = append(pts, d.at(r.cross, r.last), d.at(r.target, r.last))
+			}
+			pts = append(pts, d.at(r.target, z.along-z.depth/2))
+			label = d.at(r.cross, r.mid)
 		} else {
 			start, end := a.along+a.depth/2, z.along-z.depth/2
 			source, target := a.cross, z.cross
