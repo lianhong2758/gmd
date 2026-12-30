@@ -57,10 +57,9 @@ func (l *layout) alertMarker(q *ast.Blockquote) (alertStyle, bool) {
 // Choose the palette using the resolved background, including custom themes.
 func (a alertStyle) colors(background string) (string, string) {
 	rgb, _ := strconv.ParseUint(background[1:], 16, 24)
-	r, g, b := rgb>>16, rgb>>8&255, rgb&255
 	ink := a.light
 	weight := 6
-	if 299*r+587*g+114*b < 140000 {
+	if darkRGB(rgb) {
 		ink = a.dark
 		weight = 10
 	}

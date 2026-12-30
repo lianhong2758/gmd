@@ -92,7 +92,11 @@ func (p *flow) put(b box) {
 
 func (p *flow) consumeSpace() {
 	if p.space > 0 && p.used > 0 {
-		p.line = append(p.line, box{w: p.space})
+		space := box{w: p.space}
+		if s := p.spaceStyle; s.mark != "" {
+			space = p.textBox(" ", s)
+		}
+		p.line = append(p.line, space)
 		p.used += p.space
 	}
 	p.space = 0
@@ -150,8 +154,26 @@ func (p *flow) inline(parent ast.Node, base style) {
 	for n := parent.FirstChild(); n != nil && p.err == nil; n = n.NextSibling() {
 		s := base
 		switch v := n.(type) {
+		case *extraSpan:
+			if v.marker == '=' {
+				s.mark = highlightFill(p.theme.Background)
+				p.inline(v, s)
+			} else {
+				s.rise = -.22 * s.size
+				if v.marker == '^' {
+					s.rise = .36 * s.size
+				}
+				s.size *= scriptScale
+				p.add(unescape(v.body), s)
+			}
 		case *ast.Text:
-			p.add(unescape(v.Value(p.src)), s)
+			var reserve float64
+			if next, ok := v.NextSibling().(*extraSpan); ok && next.marker != '=' && !v.SoftLineBreak() && !v.HardLineBreak() {
+				small := s
+				small.size *= scriptScale
+				reserve = p.textBox(unescape(next.body), small).w
+			}
+			p.addReserved(unescape(v.Value(p.src)), s, reserve)
 			if v.HardLineBreak() {
 				p.flush(true)
 			} else if v.SoftLineBreak() {

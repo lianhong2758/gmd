@@ -96,6 +96,8 @@ func closeFaces(cache map[faceKey]font.Face) {
 }
 
 type style struct {
+	mark                                            string
+	rise                                            float64
 	size                                            float64
 	ink                                             string
 	bold, italic, mono, code, link, strike, symbols bool
@@ -184,6 +186,13 @@ func (l *layout) textBox(text string, s style) box {
 }
 
 func (b *box) decorate(s style) {
+	if s.mark != "" && b.w > 0 {
+		b.ops = append([]operation{{w: b.w, h: b.h, ink: s.mark}}, b.ops...)
+	}
+	if s.rise != 0 {
+		b.base += s.rise
+		b.h += max(0, s.rise)
+	}
 	if s.link {
 		b.rect(0, b.base+2, b.w, 1, 0, s.ink)
 	}

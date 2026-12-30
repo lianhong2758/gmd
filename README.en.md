@@ -40,11 +40,13 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 | √ | Escaped punctuation | ` \*text\* ` |
 | √ | Character references | ` &amp; / &#169; ` |
 | √ | Unicode emoji (font required) | ` 😀 ` |
-| × | Emoji shortcodes | ` :smile: ` |
-| × | Marked text | ` ==text== ` |
+| √ | Emoji shortcodes | ` :smile: ` |
+| √ | Marked text | ` ==text== ` |
 | × | Underline | ` <u>text</u> ` |
-| × | Superscript and subscript outside math | ` x^2^ / H~2~O ` |
+| √ | Superscript and subscript outside math | ` x^2^ / H~2~O ` |
 | × | Keyboard keys | ` <kbd>Ctrl</kbd> ` |
+
+[Inline examples](example/inline.md) · Use double tildes for strikethrough. Scripts cannot contain spaces. Emoji require a matching font.
 
 </details>
 

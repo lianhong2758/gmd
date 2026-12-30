@@ -40,11 +40,13 @@ go run ./cmd -in example/report.md -out output/report.svg -theme github -width 8
 | √ | 反斜杠转义 | ` \*text\* ` |
 | √ | 字符实体 | ` &amp; / &#169; ` |
 | √ | Unicode 表情（需字体支持） | ` 😀 ` |
-| × | 表情短码 | ` :smile: ` |
-| × | 高亮标记 | ` ==text== ` |
+| √ | 表情短码 | ` :smile: ` |
+| √ | 高亮标记 | ` ==text== ` |
 | × | 下划线 | ` <u>text</u> ` |
-| × | 正文上标、下标 | ` x^2^ / H~2~O ` |
+| √ | 正文上标、下标 | ` x^2^ / H~2~O ` |
 | × | 键盘按键样式 | ` <kbd>Ctrl</kbd> ` |
+
+[行内语法示例](example/inline.md) · 删除线使用双波浪号，上下标内容不能含空格。表情显示需要字体支持。
 
 </details>
 

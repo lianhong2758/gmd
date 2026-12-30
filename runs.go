@@ -119,6 +119,11 @@ func (p *flow) appendText(part string, s style, m metric) {
 }
 
 func (p *flow) add(text string, s style) {
+	p.addReserved(text, s, 0)
+}
+
+// Keep the final word and its script on the same line when they fit together.
+func (p *flow) addReserved(text string, s style, reserve float64) {
 	for text != "" && p.err == nil {
 		part, rest := linebreak.Next(text, false)
 		text = rest
@@ -128,6 +133,12 @@ func (p *flow) add(text string, s style) {
 		case "\t":
 			p.add("    ", s)
 		default:
+			if reserve > 0 && rest == "" && p.probe == nil && p.used > 0 {
+				width := p.textBox(part, s).w + reserve
+				if width <= p.result.w && p.used+p.space+width > p.result.w+.001 {
+					p.flush(false)
+				}
+			}
 			p.addPiece(part, s, false)
 		}
 	}
