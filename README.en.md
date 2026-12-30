@@ -2,200 +2,223 @@
 
 [简体中文](README.md) | **English**
 
-gmd is a pure Go library and command-line tool for rendering Markdown with Chinese text, images, GFM tables, syntax highlighting, and LaTeX math. **Lay out a document once and export both PNG and SVG** without a browser or TeX installation.
+Render Markdown to PNG or SVG in pure Go, without a browser or TeX. Supports Chinese text, images, tables, syntax highlighting, LaTeX math and experimental Mermaid diagrams.
+
+[Reference](docs/guide.en.md) · [Sample report](example/report.md) · [Flowcharts](example/flowchart_cases.md) · [More diagrams](example/mermaid_extended.md)
 
 ## Quick start
 
-Use Go 1.24 or later. Run these commands from the repository root:
+Run these commands from the repository root with Go 1.24 or later.
 
-```powershell
-go run ./cmd
-go run ./cmd -in example/report.md -width 850 -theme github -out output/report.png
-go run ./cmd -in example/report.md -width 850 -theme example/ocean.json -out output/report.svg
+```sh
+go run ./cmd -in example/report.md -out output/report.png
+go run ./cmd -in example/report.md -out output/report.svg -theme github -width 850
 ```
 
-The first command renders the [embedded sample](example/sample.md) to `output/markdown.png`. The other two render the [waveform example](example/report.md), which includes a local image, a table, highlighted Python code, and a matrix. The CLI creates output directories as needed. To build a Windows executable, run `go build -o output/gmd.exe ./cmd`.
+Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.json) with `-theme`. The CLI looks for Chinese fonts on Windows. On other systems, supply a font file with `-font`.
 
-**Chinese fonts:** Both samples contain Chinese text. On Windows, the CLI looks for Microsoft YaHei and then SimSun. On other platforms, pass `-font` with the path to a font that covers Chinese characters. The Go library defaults to Go Regular and does not search system fonts. Supply the font file bytes through `Options.Font`.
+## Markdown syntax support
 
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-in` | Embedded sample | UTF-8 Markdown file. Relative image paths resolve from the input file's directory. |
-| `-out` | `output/markdown.png` | Use `.svg` for vector output, or `.png` or no extension for a bitmap. |
-| `-width` | `1200` | Page width in pixels, including left and right padding. Height is automatic. |
-| `-png-compression` | `default` | PNG compression: `default`, `speed`, `best`, or `none` |
-| `-image-scaler` | `catmullrom` | Image scaling in bitmaps: `catmullrom` or `bilinear` |
-| `-theme` | `white` | Built-in name or path to a `.json` file. Relative paths resolve from the working directory. |
-| `-font` / `-mono-font` | Automatic / Go Mono | Body and code font files. Supported formats: TTF, OTF, TTC, OTC. |
-| `-font-index` / `-mono-font-index` | `0` / `0` | Zero-based indices of the body and code fonts in their respective collections. |
+**√ Supported　× Unsupported** in static PNG / SVG output with CLI defaults. ↵ marks a line break and ␠ a space. Mermaid support is experimental and covers a subset of its syntax.
 
-## Themes and JSON
+<details open>
+<summary><strong>Blocks and text styles</strong></summary>
 
-The three built-in themes are `white` (pure white with neutral grays), `github` (GitHub dark Markdown), and `vscode` (VS Code Dark+). To customize a theme, choose a `Base` and specify only the fields you want to change. This excerpt comes from [example/ocean.json](example/ocean.json):
+| Support | Syntax | Example |
+| :---: | --- | --- |
+| √ | Headings 1–6 | ` # H1 … ###### H6 ` |
+| √ | Setext headings | ` Title ↵ === / --- ` |
+| √ | Paragraphs | ` A ↵ ↵ B ` |
+| √ | Soft break (space) | ` A ↵ B ` |
+| √ | Hard break (two trailing spaces or backslash) | ` A␠␠↵ B ` |
+| √ | Horizontal rules | ` --- / *** / ___ ` |
+| √ | Block quotes and nested quotes | ` > A / >> B ` |
+| √ | Bold | ` **bold** / __bold__ ` |
+| √ | Italic | ` *text* / _text_ ` |
+| √ | Bold italic | ` ***text*** ` |
+| √ | Strikethrough | ` ~~text~~ ` |
+| √ | Escaped punctuation | ` \*text\* ` |
+| √ | Character references | ` &amp; / &#169; ` |
+| √ | Unicode emoji (font required) | ` 😀 ` |
+| × | Emoji shortcodes | ` :smile: ` |
+| × | Marked text | ` ==text== ` |
+| × | Underline | ` <u>text</u> ` |
+| × | Superscript and subscript outside math | ` x^2^ / H~2~O ` |
+| × | Keyboard keys | ` <kbd>Ctrl</kbd> ` |
 
-```json
-{
-  "Base": "github",
-  "Page": {"Background": "#0e2230", "Padding": 40},
-  "Typography": {"Link": "#70ecce"},
-  "Code": {"Highlight": "github-dark"}
-}
+</details>
+
+<details>
+<summary><strong>Lists, tables and code</strong></summary>
+
+| Support | Syntax | Example |
+| :---: | --- | --- |
+| √ | Bullet lists | ` - item / * item / + item ` |
+| √ | Ordered lists and start numbers | ` 3. item / 3) item ` |
+| √ | Nested lists | ` - A ↵ ␠␠- B ` |
+| √ | Static task lists | ` - [ ] todo / - [x] done ` |
+| × | Interactive checkboxes | ` - [ ] todo ` |
+| √ | Definition lists | ` Term ↵ : Description ` |
+| √ | GFM tables | ` \| A \| B \| ↵ \| --- \| --- \| ` |
+| √ | Column alignment | ` :--- / :---: / ---: ` |
+| × | Merged cells | ` colspan / rowspan ` |
+| × | HTML line breaks in cells | ` <br> ` |
+| √ | Inline code | ```` `code` ```` |
+| √ | Indented code | ` ␠␠␠␠code ` |
+| √ | Fenced code | ```` ``` / ~~~ ```` |
+| √ | Syntax highlighting | ```` ```go / ```python ```` |
+| × | Line numbers and highlighted lines | ` {linenos=true hl_lines=[2]} ` |
+
+</details>
+
+<details>
+<summary><strong>Links, images and footnotes</strong></summary>
+
+| Support | Syntax | Example |
+| :---: | --- | --- |
+| √ | Inline links | ` [gmd](https://example.org) ` |
+| √ | Reference links | ` [gmd][id] ↵ ↵ [id]: https://example.org ` |
+| √ | Autolinks and email | ` https://example.org / <a@example.org> ` |
+| × | Clickable links and anchors | ` [Top](#top) ` |
+| √ | Inline images | ` ![alt](image.png) ` |
+| √ | Reference images | ` ![alt][id] ↵ ↵ [id]: image.png ` |
+| √ | Local images | ` PNG / JPEG / GIF (frame 1) / WebP ` |
+| √ | Remote images (library requires a loader) | ` ![alt](https://example.org/a.png) ` |
+| √ | Data URLs | ` ![alt](data:image/png;base64,...) ` |
+| × | Image size attributes | ` ![alt](a.png =200x100) ` |
+| × | Animated images | ` GIF animation ` |
+| √ | Footnote references and definitions | ` A[^1] ↵ ↵ [^1]: Note ` |
+| × | Footnote backlinks | ` ↩ ` |
+
+</details>
+
+<details>
+<summary><strong>GitHub alerts, HTML and other extensions</strong></summary>
+
+| Support | Syntax | Example |
+| :---: | --- | --- |
+| √ | Top-level alerts | ` > [!NOTE] ↵ > Text ` |
+| √ | Top-level tips and important notes | ` > [!TIP] / > [!IMPORTANT] ` |
+| √ | Top-level warnings and cautions | ` > [!WARNING] / > [!CAUTION] ` |
+| × | Nested alert styling | ` >> [!NOTE] ` |
+| × | Interactive disclosure | ` <details> / <summary> ` |
+| × | Raw HTML layout and CSS | ` <div style="..."> ` |
+| × | Generated table of contents | ` [TOC] ` |
+| × | Custom heading IDs | ` ## Title {#id} ` |
+| × | Document front matter | ` --- ↵ title: Demo ↵ --- ` |
+| × | Wiki links and embeds | ` [[Page]] / ![[Page]] ` |
+| × | Mention and issue resolution | ` @user / #123 ` |
+| × | Bibliography citations | ` [@key] ` |
+| × | Custom containers | ` ::: warning ` |
+
+</details>
+
+<details>
+<summary><strong>Math and diagrams (enabled in the CLI)</strong></summary>
+
+| Support | Syntax | Example |
+| :---: | --- | --- |
+| √ | Inline math | ` $x^2$ / \(x^2\) ` |
+| √ | Display math | ` $$x^2$$ / \[x^2\] ` |
+| √ | Math fences | ```` ```math / ```latex ```` |
+| √ | Fractions, roots and scripts | ` \frac{a}{b} / \sqrt{x} / x_i^2 ` |
+| √ | Sums, integrals and matrices | ` \sum / \int / \begin{matrix} ` |
+| × | Packages and custom macros | ` \usepackage / \newcommand ` |
+| √ | Mermaid flowcharts | ` flowchart TD / graph LR ` |
+| √ | Sequence diagrams | ` sequenceDiagram ` |
+| √ | Class diagrams | ` classDiagram ` |
+| √ | State diagrams | ` stateDiagram-v2 ` |
+| √ | Gantt charts | ` gantt ` |
+| √ | Pie charts | ` pie ` |
+| √ | XY bar and line charts | ` xychart / xychart-beta ` |
+| √ | Entity relationship diagrams | ` erDiagram ` |
+| √ | Mind maps | ` mindmap ` |
+| × | Sankey, timeline and journey diagrams | ` sankey-beta / timeline / journey ` |
+| × | Other diagram engines (no built-in support) | ` plantuml / dot ` |
+
+</details>
+
+[Lists](example/lists.md) · [Alerts and footnotes](example/alerts_footnotes.md) · [Math](example/sample.md) · [Diagrams](example/diagrams.md)
+
+> [!TIP]
+> The CLI enables LaTeX and Mermaid by default. In Go, [register the extensions](docs/guide.en.md#extensions-and-math) in `Options.Extensions`.
+
+<details>
+<summary>Show Markdown source example</summary>
+
+````markdown
+## Release checklist
+
+- [x] Generate **PNG**
+- [ ] Check SVG[^1]
+
+> [!NOTE]
+> Output width is `850` pixels.
+
+```mermaid
+flowchart LR
+    A[Read Markdown] --> B[Layout]
+    B --> C[PNG]
+    B --> D[SVG]
 ```
 
-- Pass `-theme example/ocean.json` on the command line. In Go, use `gmd.LoadTheme(path)` for a file or `gmd.ParseTheme(data)` for JSON bytes.
-- Settings apply in this order: `Base` (default `white`), legacy flat fields, then grouped fields. JSON key order does not matter. The five [groups](theme/sections.go) are `Page`, `Typography`, `Quote`, `Code`, and `Table`. Unknown fields return an error.
-- Use `#RRGGBB` for colors, pixels for dimensions, and multipliers for line heights and heading sizes. `Code.Highlight` accepts a Chroma style, the bundled `vscode-dark-plus` palette, or `none` to disable highlighting. `Code.Fill` controls the code block background independently.
+[^1]: SVG text is converted to paths.
+````
 
-## Reuse a layout in Go
+</details>
 
-After Goldmark parses the Markdown, the [renderer](renderer.go) positions text, images, and formulas in a read-only [Document](document.go). The PNG and SVG backends replay the same drawing instructions.
+## Batch render Markdown in Go
 
-Save the following as `demo/main.go` and run `go run ./demo` from the repository root. Replace the Windows font path with a local Chinese font if needed. The example writes `output/wave.png` and `output/wave.svg`.
+Reuse one renderer for two files in `example/` and save the images to `output/batch/`. Save this as `demo/main.go`, adjust the Chinese font path for your system and run `go run ./demo` from the repository root.
 
 ```go
 package main
 
 import (
-    "image/png"
     "log"
     "os"
 
     "github.com/lianhong2758/gmd"
-    "github.com/lianhong2758/gmd/extension/latex"
-    "golang.org/x/image/draw"
 )
 
-func check(err error) {
+func main() {
+    font, err := os.ReadFile("C:/Windows/Fonts/msyh.ttc")
     if err != nil {
         log.Fatal(err)
     }
-}
+    r, err := gmd.New(gmd.Options{Font: font, BaseDir: "example"})
+    if err != nil {
+        log.Fatal(err)
+    }
 
-func main() {
-    src, err := os.ReadFile("example/report.md")
-    check(err)
-    font, err := os.ReadFile(`C:\Windows\Fonts\msyh.ttc`)
-    check(err)
-    theme, err := gmd.LoadTheme("example/ocean.json")
-    check(err)
-    r, err := gmd.New(gmd.Options{
-        Width: 850, Theme: &theme, Font: font,
-        Extensions: []gmd.Extension{latex.New()},
-        PNGCompression: png.BestSpeed, ImageScaler: draw.BiLinear,
-        BaseDir: "example", Strict: true,
-    })
-    check(err)
-    doc, err := r.Layout(src)
-    check(err)
-
-    check(os.MkdirAll("output", 0755))
-    outPNG, err := os.Create("output/wave.png")
-    check(err)
-    check(doc.WritePNG(outPNG))
-    check(outPNG.Close())
-    svg, err := os.Create("output/wave.svg")
-    check(err)
-    check(doc.WriteSVG(svg))
-    check(svg.Close())
+    for _, name := range []string{"lists", "alerts_footnotes"} {
+        src, err := os.ReadFile("example/" + name + ".md")
+        if err != nil {
+            log.Print(err)
+            continue
+        }
+        if err := r.RenderToFile(src, "output/batch/"+name+".png"); err != nil {
+            log.Printf("%s.md: %v", name, err)
+        }
+    }
 }
 ```
 
-- **Bitmap options:** `Options.PNGCompression` accepts `png.DefaultCompression` (default), `png.BestSpeed`, `png.BestCompression`, or `png.NoCompression`. `Options.ImageScaler` selects `draw.CatmullRom` (default) or `draw.BiLinear`. Neither option changes SVG output.
-- **Canvas reuse:** PNG writes automatically pool private canvases with pixel buffers up to 32 MiB each. `Render()` and `Image()` return independent bitmaps.
-- **One output:** `r.RenderToFile(src, path)` creates parent directories and writes to a temporary file before replacing the destination. Use `r.Render(src)` for an in-memory bitmap.
-- **Multiple outputs:** `doc.Size()` returns the page dimensions. Each call to `doc.Image()` creates a fresh bitmap. Writing the document again does not reparse Markdown or reload images. The caller closes the files.
-- **Custom canvas:** `doc.Draw(c)` calls `DrawRect`, `DrawText`, or `DrawImage` on a [Canvas](canvas.go) in paint order. The origin is the top left; the Y coordinate of text is its baseline. To draw into an existing `*image.RGBA`, wrap it with `gmd.NewRasterCanvas(dst)` and call `Close()` after drawing to release the caches.
+Change `.png` to `.svg` for vector output.
 
-## Extensions and math
+## Rendering performance
 
-**Go migration** — Register `latex.New()` in `Options.Extensions` to enable [math](extension/latex/). Without it, delimiters follow ordinary Markdown rules and `math` and `latex` fences remain code blocks. The CLI enables both LaTeX and Mermaid. The library accepts either one independently.
+![Mean render time was 24.04 ms with extensions off and 25.50 ms with LaTeX and Mermaid. Allocations averaged 26.42 and 28.43 MiB per render.](docs/performance.en.svg)
 
-| Optional interface | Syntax | Rendering method |
-| --- | --- | --- |
-| [FenceExtension](extension.go) | `Languages()` lists fence names | `Render` |
-| [InlineExtension](extension_syntax.go) | `Delimiters()` lists single-line pairs | `RenderInline` |
-| [BlockExtension](extension_syntax.go) | `BlockDelimiters()` lists display pairs | `RenderBlock` |
+The [test document](example/stress.md) is 1200 px wide. With extensions off, diagrams appear as code and the page is 3302 px tall. With extensions on, it is 3609 px tall. Each run measures 100 renders after warm-up, including layout and rasterization but excluding encoding and disk writes.
 
-Custom extensions now need a non-empty `Name() string`, for example `func (Chart) Name() string { return "chart" }`, and at least one interface from the table. Fence names are case-insensitive. Use `DirectedExtension` to share a fence by opening keyword. Delimiters start with ASCII punctuation. Longer openers take priority. Inline guards `CanOpen` and `CanClose` borrow read-only byte slices and abandon the opener on false. Rejecting a candidate with `Accept` continues the search. Duplicate openers, exclusive fence names or shared keywords cause `gmd.New` to fail. Rendering errors trigger `Warn` and source fallback unless `Strict` requests a layout error.
+<details>
+<summary>Environment and reproduction</summary>
 
-`ctx.FontSize` follows heading and table sizing. Use `ctx.TextBox` for measured text, `ctx.NewBlock` for local drawings, and `Place` and `Scale` for composition. The inline `Baseline` is measured from the top. Descent equals `Height - Baseline`. Tables reuse measured results. Support concurrent calls and use each context only during its own render. See the [LaTeX implementation](extension/latex/latex.go).
-
-### Mermaid diagrams (experimental)
-
-The CLI enables the [Mermaid extension](extension/mermaid/) by default. See the [six basic diagrams](example/diagrams.md) and [extended examples](example/mermaid_extended.md) for all nine types. Replace the three previous extension imports and registrations with a single `mermaid.New()`. In Go, register extensions per renderer. Unregistered fences remain code blocks. Extension packages do not guarantee syntax compatibility or rendering accuracy.
-
-```go
-import (
-    "github.com/lianhong2758/gmd"
-    "github.com/lianhong2758/gmd/extension/latex"
-    "github.com/lianhong2758/gmd/extension/mermaid"
-)
-
-func newRenderer() (*gmd.Renderer, error) {
-    return gmd.New(gmd.Options{
-        Extensions: []gmd.Extension{latex.New(), mermaid.New()},
-    })
-}
-```
-
-````markdown
-```mermaid
-flowchart TD
-    A([Start]) --> B{Ready?}
-    B -->|Yes| C[Run]
-    B -.->|No| A
-```
-````
+Windows amd64 · AMD Ryzen 7 5800H · Go 1.27.5
 
 ```sh
-go run ./cmd -in example/diagrams.md -out output/diagrams.svg
-```
-
-- Start a `mermaid` or `flowchart` fence with `flowchart` or `graph` and a direction (`TD`, `TB`, `BT`, `LR`, `RL`). Use `A[x]`, `A(x)`, `A([x])`, `A{x}`, or `A((x))` for nodes. Edges support `-->`, `---`, `-.->`, labels and chains. Put `%%` comments on their own lines.
-- Customize spacing, font size and line width with `mermaid.New(mermaid.Options{NodeGap: 36, RankGap: 56, FontSize: 18, LineWidth: 2})`. Diagrams inherit fonts and colors, center automatically and shrink to fit. Each diagram allows up to 64 KiB, 256 nodes and 512 edges. Complex loops may overlap. Nested `subgraph` blocks support local `direction` settings. Flowchart directions are case insensitive. Use `A & B --> C`, `==>`, `<-->`, `-- yes -->`, quoted labels containing semicolons, and `<br/>` for line breaks.
-- Custom extensions can call `diagram, err := mermaid.Parse(src)` on unfenced source. After checking the error, use `diagram.Render(ctx, mermaid.Options{})` inside an active extension context. Parsed diagrams support concurrent reuse with independent contexts. Use `errors.As` to extract `*mermaid.SyntaxError` for one-based source lines and statement columns counted in Unicode code points.
-- Shapes include `A[(Database)]`, `B[[Procedure]]`, `C{{Hexagon}}`, `D[/Input/]`, `E>Flag]` and `F@{shape: cyl, label: "Store"}`. Five built-in symbols accept the `fa:fa-` prefix followed by `user`, `database`, `server`, `check` or `times` at the start of a label.
-- `style`, `classDef`, `class` and `:::` support fill, stroke, color and stroke-width. Use `linkStyle` after declaring edges. Colors accept short or full hex and selected names.
-- `xychart` and `xychart-beta` support horizontal orientation, titles, categorical or numeric X axes, numeric Y axes and mixed bar and line series. Use up to 16 equal-length series with up to 256 points each.
-- `erDiagram` supports aliases, attributes, PK/FK/UK, comments and relationships such as `USER ||--o{ ORDER : places`. `mindmap` draws an indented single-root tree.
-- YAML front matter and init directives inside the fence are skipped. Unsupported style properties and unknown shape names trigger `Options.Warn` and allow drawing to continue. Structural errors fall back to code. `Options.Strict` treats warnings as errors. Line-specific diagnostics include the Markdown source position.
-- Start a `mermaid` or `sequence` fence with `sequenceDiagram`. Use `participant A as Client`, `autonumber`, `A->>+B: request`, `B-->>-A: reply`, self calls and `Note over A,B: text`. Nest `alt/else`, `loop`, `opt`, `par/and`, `critical/option` and `break` up to 12 levels deep. Close each with `end`. Fragment markers count as events. Limits are 24 participants and 256 events.
-- Start a `mermaid` or `gantt` fence with `gantt`. Use `title`, `section`, `YYYY-MM-DD` dates, day or week durations, `done`, `active`, `crit` and zero-duration milestones. For example, use `Build :active, dev, 2026-12-01, 1w` followed by `Ship :milestone, after dev, 0d`. Each task needs a start date or an `after` dependency. End dates are exclusive and weekends count. Limit of 256 tasks.
-- Start class diagrams with `classDiagram`. Class blocks, inline members such as `Order : +submit()`, inheritance, realization, composition, aggregation, association, dependency and relation labels are supported. Multiplicities share the relationship label. Namespaces are unsupported.
-- Start state diagrams with `stateDiagram-v2` or `stateDiagram`. Use `[*]` for initial and final states, `state "Waiting" as Pending` for aliases, `Pending --> Paid : success` for transitions and `direction LR` for orientation. Composite states are unsupported.
-- Start a pie chart with `pie showData title Orders` and add up to 64 positive values such as `"Completed" : 42` on separate lines. The title and `showData` are optional. Percentages below 10% appear only in the legend.
-- Run `go test -count=1 -run '^TestRenderDiagrams$' ./example` to generate PNG and SVG files in `output/diagrams/` for all three themes.
-- PNG and SVG draw polygons natively. Custom canvases can implement [PolygonCanvas](polygon.go) or receive polygon bitmaps through `DrawImage`.
-
-## Rendering behavior and limits
-
-| Content | Behavior |
-| --- | --- |
-| Images | PNG, JPEG, the first frame of a GIF, and WebP. Standalone images are centered. Oversized images scale down proportionally; smaller images keep their original size. |
-| GFM tables | Left, center, and right alignment with wrapping inside cells. No merged cells. |
-| [Definition lists](example/lists.md) | Put the term on its own line and start each definition with `: ` on the following lines. Terms are bold. Indented definitions can contain multiple paragraphs. |
-| [Task lists](example/lists.md) | `- [ ]`, `- [x]` and `- [X]` render as static vector checkboxes. Nested tasks are supported and ordered tasks retain their numbers. |
-| [GitHub Alerts](example/alerts_footnotes.md) | Put `> [!NOTE]` alone on the first line of a top-level quote and follow it with quoted content. Supports NOTE, TIP, IMPORTANT, WARNING and CAUTION. |
-| [Footnotes](example/alerts_footnotes.md) | Reference `[^id]` and define `[^id]: text`. Notes appear at the end in order of first use. Repeated references share a number. PNG and SVG omit backlinks. |
-| Code | The fence language selects the lexer. The renderer tokenizes the whole block before wrapping lines. Missing or unknown languages fall back to plain monospace text. |
-| Math | Use `$...$` or `\(...\)` inline and `$$...$$`, `\[...\]`, or `math` or `latex` fences for display math. The supported subset includes fractions, roots, scripts, sums, integrals, and matrices. TeX packages and custom macros are not supported. |
-| SVG | Glyphs become reusable paths and bitmaps are embedded as PNGs. Viewers do not need the original fonts, but the text cannot be selected or copied directly. |
-
-**Resource access:** Use the CLI only with trusted documents. It accepts local files, Base64 data, and HTTP(S) images. The library makes no HTTP requests by default, but `BaseDir` does not restrict file access. Provide a restricted `Options.ImageLoader` for untrusted input. The default loaders limit each image to 16 MiB and 24 million pixels. Pages are limited to 16,384 pixels wide, 32,767 pixels high, and 48 million pixels in total.
-
-**Errors:** By default, missing images show their alt text, missing glyphs become question marks, and invalid formulas show their source. Set `Options.Warn` to collect warnings or `Strict: true` to fail layout on these errors.
-
-Run `go test -count=1 -run '^TestRenderFlowcharts$' ./example` to export [six flowchart cases](example/flowchart_cases.md) to `output/flowcharts/` as PNG and SVG for all three themes and a 420-pixel narrow page.
-
-## Tests and sample images
-
-```powershell
-go test -count=1 ./...
-go vet ./...
-go test -count=1 -run TestRenderBuiltinThemes ./example
 go test -v -count=1 -run '^TestRenderStress$' ./example
 ```
 
-[Rendering tests](example/render_test.go) call the Go library directly and draw PNG and SVG from the same layout. The third command writes previews of all three themes to `output/themes/`. The CLI lives in [cmd/main.go](cmd/main.go).
-
-The [stress test](example/render_stress_test.go) renders the same [Markdown](example/stress.md) with extensions disabled and with both LaTeX and Mermaid enabled. It covers math and six diagram types. Each configuration uses the default theme at 1200 pixels, warms up once, then times 100 layouts and bitmap draws, excluding encoding and file output. Logs compare elapsed time, time per megapixel, allocations, GC cycles and process CPU usage (Windows and Unix, 100% per core). Each case samples Go heap usage and, on Windows, the process working set after warm-up. Logs report per-case peaks and relative changes. Sampling every 2 ms may miss brief spikes. With extensions disabled, fences render as code, changing the page height and drawing workload. Use `-short` to skip this test.
+</details>

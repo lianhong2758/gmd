@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 286" width="760" height="286" font-family="Arial, Microsoft YaHei, sans-serif" font-size="17" fill="#172b42">
+<rect width="760" height="286" rx="12" fill="#f3f6fa"/>
+<rect x="26" y="20" width="15" height="15" rx="3" fill="#425776"/><text x="50" y="34">Extensions off</text>
+<rect x="226" y="20" width="15" height="15" rx="3" fill="#00796b"/><text x="250" y="34">LaTeX + Mermaid</text>
+<path d="M24 49H736" stroke="#d5dfe9"/><text x="26" y="89" font-weight="600">Time per render</text>
+<rect x="234" y="60" width="339" height="17" rx="3" fill="#425776"/><text x="585" y="75">24.04 ms</text>
+<rect x="234" y="86" width="360" height="17" rx="3" fill="#00796b"/><text x="606" y="101">25.50 ms</text>
+<path d="M24 125H736" stroke="#d5dfe9"/><text x="26" y="165" font-weight="600">Time per million pixels</text>
+<rect x="234" y="136" width="360" height="17" rx="3" fill="#425776"/><text x="606" y="151">6.07 ms</text>
+<rect x="234" y="162" width="349" height="17" rx="3" fill="#00796b"/><text x="595" y="177">5.89 ms</text>
+<path d="M24 201H736" stroke="#d5dfe9"/><text x="26" y="241" font-weight="600">Allocated per render</text>
+<rect x="234" y="212" width="335" height="17" rx="3" fill="#425776"/><text x="581" y="227">26.42 MiB</text>
+<rect x="234" y="238" width="360" height="17" rx="3" fill="#00796b"/><text x="606" y="253">28.43 MiB</text>
+</svg>

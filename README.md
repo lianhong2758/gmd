@@ -2,201 +2,223 @@
 
 **简体中文** | [English](README.en.md)
 
-纯 Go 的 Markdown 渲染库和命令行工具。支持中文排版、图片、GFM 表格、代码高亮和 LaTeX 数学公式。**一次排版即可导出 PNG 和 SVG**，不依赖浏览器或 TeX 环境。
+用纯 Go 把 Markdown 绘制成 PNG 或 SVG，无需浏览器或 TeX。支持中文排版、图片、表格、代码高亮、LaTeX 公式和 Mermaid 图表（实验性）。
+
+[使用指南](docs/guide.md) · [图文报告](example/report.md) · [流程图](example/flowchart_cases.md) · [更多图表](example/mermaid_extended.md)
 
 ## 快速开始
 
-使用 Go 1.24 或更高版本，在项目根目录运行：
+安装 Go 1.24 或更高版本，在项目根目录运行以下命令。
 
-```powershell
-go run ./cmd
-go run ./cmd -in example/report.md -width 850 -theme github -out output/report.png
-go run ./cmd -in example/report.md -width 850 -theme example/ocean.json -out output/report.svg
+```sh
+go run ./cmd -in example/report.md -out output/report.png
+go run ./cmd -in example/report.md -out output/report.svg -theme github -width 850
 ```
 
-第一条命令把[内置示例](example/sample.md)写入 `output/markdown.png`。后两条用[波形笔记](example/report.md)演示本地图片、表格、Python 高亮和矩阵。输出目录会自动创建。要生成 Windows 可执行文件，运行 `go build -o output/gmd.exe ./cmd`。
+用 `-theme` 选择 `white`（默认）、`github`、`vscode` 或[自定义主题](example/ocean.json)。Windows 命令行会自动查找中文字体，其他系统请用 `-font` 指定字体文件。
 
-**中文字体**：Windows 命令行会尝试微软雅黑和宋体。其他平台请用 `-font` 指定支持中文的字体。Go 库默认使用 Go Regular，不自动查找系统字体，渲染中文请通过 `Options.Font` 传入字体文件的字节。
+## Markdown 语法支持表
 
-| 参数 | 默认值 | 说明 |
-| --- | --- | --- |
-| `-in` | 内置示例 | UTF-8 Markdown 文件；相对图片路径从文档所在目录解析 |
-| `-out` | `output/markdown.png` | `.svg` 输出矢量图，`.png` 或无扩展名输出位图 |
-| `-width` | `1200` | 页面总宽度（像素），含左右内边距，高度自动计算 |
-| `-png-compression` | `default` | PNG 压缩：`default` 默认、`speed` 快速、`best` 最佳压缩、`none` 不压缩 |
-| `-image-scaler` | `catmullrom` | 位图中的图片缩放：`catmullrom` 或 `bilinear` |
-| `-theme` | `white` | 内置主题名或 `.json` 文件路径，相对路径从工作目录解析 |
-| `-font` / `-mono-font` | 自动选择 / Go Mono | 正文 / 代码字体文件，支持 TTF、OTF、TTC、OTC |
-| `-font-index` / `-mono-font-index` | `0` / `0` | 正文 / 代码字体在字体集合中的索引，从 0 开始 |
+**√ 支持　× 不支持**。按命令行默认输出的静态 PNG / SVG 判断。↵ 表示换行，␠ 表示空格。Mermaid 仅支持部分语法。
 
-## 主题与 JSON
+<details open>
+<summary><strong>基础排版与文本样式</strong></summary>
 
-内置主题只有 `white`（纯白背景、中性灰配色）、`github`（GitHub 深色 Markdown）和 `vscode`（VS Code Dark+ 风格）。自定义主题可用 `Base` 继承预设，只写需要修改的字段。例如，下面的配置摘自 [example/ocean.json](example/ocean.json)：
+| 支持 | 语法 | 写法示例 |
+| :---: | --- | --- |
+| √ | 一级至六级标题 | ` # H1 … ###### H6 ` |
+| √ | 下划线式标题（一级、二级） | ` Title ↵ === / --- ` |
+| √ | 段落与空行 | ` A ↵ ↵ B ` |
+| √ | 软换行（转为空格） | ` A ↵ B ` |
+| √ | 硬换行（行尾两空格或反斜杠） | ` A␠␠↵ B ` |
+| √ | 分隔线 | ` --- / *** / ___ ` |
+| √ | 引用、嵌套引用 | ` > A / >> B ` |
+| √ | 粗体 | ` **bold** / __bold__ ` |
+| √ | 斜体 | ` *text* / _text_ ` |
+| √ | 粗斜体 | ` ***text*** ` |
+| √ | 删除线 | ` ~~text~~ ` |
+| √ | 反斜杠转义 | ` \*text\* ` |
+| √ | 字符实体 | ` &amp; / &#169; ` |
+| √ | Unicode 表情（需字体支持） | ` 😀 ` |
+| × | 表情短码 | ` :smile: ` |
+| × | 高亮标记 | ` ==text== ` |
+| × | 下划线 | ` <u>text</u> ` |
+| × | 正文上标、下标 | ` x^2^ / H~2~O ` |
+| × | 键盘按键样式 | ` <kbd>Ctrl</kbd> ` |
 
-```json
-{
-  "Base": "github",
-  "Page": {"Background": "#0e2230", "Padding": 40},
-  "Typography": {"Link": "#70ecce"},
-  "Code": {"Highlight": "github-dark"}
-}
+</details>
+
+<details>
+<summary><strong>列表、表格与代码</strong></summary>
+
+| 支持 | 语法 | 写法示例 |
+| :---: | --- | --- |
+| √ | 无序列表 | ` - item / * item / + item ` |
+| √ | 有序列表、自定义起始编号 | ` 3. item / 3) item ` |
+| √ | 嵌套列表 | ` - A ↵ ␠␠- B ` |
+| √ | 任务列表（静态） | ` - [ ] todo / - [x] done ` |
+| × | 可点击的复选框 | ` - [ ] todo ` |
+| √ | 定义列表 | ` Term ↵ : Description ` |
+| √ | GFM 表格 | ` \| A \| B \| ↵ \| --- \| --- \| ` |
+| √ | 列左对齐、居中、右对齐 | ` :--- / :---: / ---: ` |
+| × | 合并单元格 | ` colspan / rowspan ` |
+| × | 单元格内 HTML 强制换行 | ` <br> ` |
+| √ | 行内代码 | ```` `code` ```` |
+| √ | 缩进代码块 | ` ␠␠␠␠code ` |
+| √ | 围栏代码块 | ```` ``` / ~~~ ```` |
+| √ | 指定语言高亮 | ```` ```go / ```python ```` |
+| × | 代码行号、指定行高亮 | ` {linenos=true hl_lines=[2]} ` |
+
+</details>
+
+<details>
+<summary><strong>链接、图片与脚注</strong></summary>
+
+| 支持 | 语法 | 写法示例 |
+| :---: | --- | --- |
+| √ | 行内链接 | ` [gmd](https://example.org) ` |
+| √ | 引用式链接 | ` [gmd][id] ↵ ↵ [id]: https://example.org ` |
+| √ | 自动链接、邮箱 | ` https://example.org / <a@example.org> ` |
+| × | 点击跳转、页内锚点 | ` [Top](#top) ` |
+| √ | 行内图片 | ` ![alt](image.png) ` |
+| √ | 引用式图片 | ` ![alt][id] ↵ ↵ [id]: image.png ` |
+| √ | 本地位图 | ` PNG / JPEG / GIF (frame 1) / WebP ` |
+| √ | 网络图片（库需配置加载器） | ` ![alt](https://example.org/a.png) ` |
+| √ | 内嵌图片 | ` ![alt](data:image/png;base64,...) ` |
+| × | 自定义图片尺寸语法 | ` ![alt](a.png =200x100) ` |
+| × | 动画播放 | ` GIF animation ` |
+| √ | 脚注引用与定义 | ` A[^1] ↵ ↵ [^1]: Note ` |
+| × | 脚注回跳 | ` ↩ ` |
+
+</details>
+
+<details>
+<summary><strong>GitHub 提示块、HTML 与其他扩展</strong></summary>
+
+| 支持 | 语法 | 写法示例 |
+| :---: | --- | --- |
+| √ | 顶层提示块 | ` > [!NOTE] ↵ > Text ` |
+| √ | 顶层技巧、重要提示 | ` > [!TIP] / > [!IMPORTANT] ` |
+| √ | 顶层警告、注意事项 | ` > [!WARNING] / > [!CAUTION] ` |
+| × | 嵌套提示块样式 | ` >> [!NOTE] ` |
+| × | 折叠区交互 | ` <details> / <summary> ` |
+| × | 原生 HTML 排版、CSS | ` <div style="..."> ` |
+| × | 自动目录 | ` [TOC] ` |
+| × | 标题自定义 ID | ` ## Title {#id} ` |
+| × | 文档元数据 | ` --- ↵ title: Demo ↵ --- ` |
+| × | 双链与嵌入 | ` [[Page]] / ![[Page]] ` |
+| × | 用户提及与议题自动关联 | ` @user / #123 ` |
+| × | 文献引用 | ` [@key] ` |
+| × | 自定义容器 | ` ::: warning ` |
+
+</details>
+
+<details>
+<summary><strong>数学公式与图表（命令行默认启用）</strong></summary>
+
+| 支持 | 语法 | 写法示例 |
+| :---: | --- | --- |
+| √ | 行内公式 | ` $x^2$ / \(x^2\) ` |
+| √ | 独立公式 | ` $$x^2$$ / \[x^2\] ` |
+| √ | 公式围栏 | ```` ```math / ```latex ```` |
+| √ | 分式、根式、上下标 | ` \frac{a}{b} / \sqrt{x} / x_i^2 ` |
+| √ | 求和、积分、矩阵 | ` \sum / \int / \begin{matrix} ` |
+| × | 加载宏包、自定义宏 | ` \usepackage / \newcommand ` |
+| √ | Mermaid 流程图 | ` flowchart TD / graph LR ` |
+| √ | 时序图 | ` sequenceDiagram ` |
+| √ | 类图 | ` classDiagram ` |
+| √ | 状态图 | ` stateDiagram-v2 ` |
+| √ | 甘特图 | ` gantt ` |
+| √ | 饼图 | ` pie ` |
+| √ | XY 柱状图、折线图 | ` xychart / xychart-beta ` |
+| √ | 实体关系图 | ` erDiagram ` |
+| √ | 思维导图 | ` mindmap ` |
+| × | 桑基图、时间线、用户旅程图 | ` sankey-beta / timeline / journey ` |
+| × | 其他绘图引擎（未内置） | ` plantuml / dot ` |
+
+</details>
+
+[列表](example/lists.md) · [提示块与脚注](example/alerts_footnotes.md) · [公式](example/sample.md) · [图表](example/diagrams.md)
+
+> [!TIP]
+> 命令行已启用 LaTeX 和 Mermaid。用 Go 绘制公式或图表时，请在 `Options.Extensions` 中[注册对应扩展](docs/guide.md#扩展与数学公式)。
+
+<details>
+<summary>展开查看 Markdown 源码示例</summary>
+
+````markdown
+## 发布清单
+
+- [x] 生成 **PNG**
+- [ ] 检查 SVG[^1]
+
+> [!NOTE]
+> 输出宽度为 `850` 像素。
+
+```mermaid
+flowchart LR
+    A[读取 Markdown] --> B[排版]
+    B --> C[PNG]
+    B --> D[SVG]
 ```
 
-- 命令行用 `-theme example/ocean.json`；Go 用 `gmd.LoadTheme(path)` 读文件或 `gmd.ParseTheme(data)` 解析 JSON 字节。
-- 合并顺序为 `Base`（默认 `white`）→ 旧版扁平字段 → 分组字段，与键的书写顺序无关。支持 [Page、Typography、Quote、Code、Table](theme/sections.go) 五组，未知字段会报错。
-- 颜色用 `#RRGGBB`，尺寸用像素，行高和标题字号用倍率。`Code.Highlight` 可选择 Chroma 自带样式或内置的 `vscode-dark-plus`，设为 `none` 可关闭高亮；代码块底色由 `Code.Fill` 控制。
+[^1]: SVG 中的文字会转为路径。
+````
 
-## 在 Go 中复用排版结果
+</details>
 
-Goldmark 解析 Markdown 后，[排版器](renderer.go)计算文字、图片和公式的位置，保存为只读的 [Document](document.go)。PNG 和 SVG 后端共用这份绘制指令。
+## 在 Go 中批量绘制 MD
 
-将下面的代码保存为 `demo/main.go`，在项目根目录执行 `go run ./demo`。示例使用 Windows 字体路径，运行前可替换为本机中文字体。
+创建一次渲染器，循环读取 `example/` 下的两份文档，按原文件名输出到 `output/batch/`。将代码保存为 `demo/main.go`，按需替换中文字体路径，在项目根目录运行 `go run ./demo`。
 
 ```go
 package main
 
 import (
-    "image/png"
     "log"
     "os"
 
     "github.com/lianhong2758/gmd"
-    "github.com/lianhong2758/gmd/extension/latex"
-    "golang.org/x/image/draw"
 )
 
-func check(err error) {
+func main() {
+    font, err := os.ReadFile("C:/Windows/Fonts/msyh.ttc")
     if err != nil {
         log.Fatal(err)
     }
-}
+    r, err := gmd.New(gmd.Options{Font: font, BaseDir: "example"})
+    if err != nil {
+        log.Fatal(err)
+    }
 
-func main() {
-    src, err := os.ReadFile("example/report.md")
-    check(err)
-    font, err := os.ReadFile(`C:\Windows\Fonts\msyh.ttc`)
-    check(err)
-    theme, err := gmd.LoadTheme("example/ocean.json")
-    check(err)
-    r, err := gmd.New(gmd.Options{
-        Width: 850, Theme: &theme, Font: font,
-        Extensions: []gmd.Extension{latex.New()},
-        PNGCompression: png.BestSpeed, ImageScaler: draw.BiLinear,
-        BaseDir: "example", Strict: true,
-    })
-    check(err)
-    doc, err := r.Layout(src)
-    check(err)
-
-    check(os.MkdirAll("output", 0755))
-    outPNG, err := os.Create("output/wave.png")
-    check(err)
-    check(doc.WritePNG(outPNG))
-    check(outPNG.Close())
-    svg, err := os.Create("output/wave.svg")
-    check(err)
-    check(doc.WriteSVG(svg))
-    check(svg.Close())
+    for _, name := range []string{"lists", "alerts_footnotes"} {
+        src, err := os.ReadFile("example/" + name + ".md")
+        if err != nil {
+            log.Print(err)
+            continue
+        }
+        if err := r.RenderToFile(src, "output/batch/"+name+".png"); err != nil {
+            log.Printf("%s.md: %v", name, err)
+        }
+    }
 }
 ```
 
-- **位图配置**：`Options.PNGCompression` 支持 `png.DefaultCompression`（默认）、`png.BestSpeed`、`png.BestCompression` 和 `png.NoCompression`。`Options.ImageScaler` 支持 `draw.CatmullRom`（默认）和 `draw.BiLinear`。两项均不改变 SVG 输出。
-- **画布复用**：写 PNG 时自动复用内部画布，单个像素缓冲区超过 32 MiB 时不缓存。`Render()` 和 `Image()` 返回独立位图。
-- **只输出一次**：用 `r.RenderToFile(src, path)` 自动建目录并先写临时文件，或用 `r.Render(src)` 获取位图。
-- **多次输出**：`doc.Size()` 返回页面尺寸，`doc.Image()` 每次生成独立位图。重复写出不会重新解析 Markdown 或加载图片，调用方负责关闭文件。
-- **自定义画布**：`doc.Draw(c)` 按图元的绘制顺序调用 [Canvas](canvas.go) 的 `DrawRect`、`DrawText` 或 `DrawImage`。原点在左上角，文字的 Y 是基线。复用已有位图时，用 `gmd.NewRasterCanvas(dst)` 包装 `*image.RGBA`，绘制后调用 `Close()` 释放缓存。
+将 `.png` 改为 `.svg` 即可输出矢量图。
 
-## 扩展与数学公式
+## 渲染性能
 
-**Go 库迁移提示**　公式解析已移到 [extension/latex](extension/latex/)。原先的调用方需要在 `Options.Extensions` 注册 `latex.New()`。不注册时，公式分隔符按普通 Markdown 解析，`math` 和 `latex` 围栏按普通代码块绘制。CLI 默认注册 LaTeX 和 Mermaid。两者都可以单独使用。
+![关闭扩展与启用 LaTeX 和 Mermaid 的平均耗时分别为 24.04 和 25.50 毫秒，平均分配量分别为 26.42 和 28.43 MiB](docs/performance.svg)
 
-| 可选接口 | 注册语法 | 绘制方法 |
-| --- | --- | --- |
-| [FenceExtension](extension.go) | `Languages()` 返回围栏名称 | `Render` |
-| [InlineExtension](extension_syntax.go) | `Delimiters()` 返回单行分隔符 | `RenderInline` |
-| [BlockExtension](extension_syntax.go) | `BlockDelimiters()` 返回独立块分隔符 | `RenderBlock` |
+[测试文档](example/stress.md)宽 1200 像素。关闭扩展时图表显示为代码，页面高 3302 像素；启用扩展后高 3609 像素。每组预热后绘制 100 次，仅统计排版和位图绘制，不含编码和写盘。
 
-自定义扩展现在需要实现 `Name() string` 并返回非空名称，例如 `func (Chart) Name() string { return "chart" }`。同时实现上表中的至少一个接口。围栏名忽略大小写，可用 `DirectedExtension` 按首行关键字共享围栏。分隔符以 ASCII 标点开头，长前缀优先，行内规则可用 `CanOpen` 和 `CanClose` 检查只读字节切片，返回 false 即放弃当前起始符。`Accept` 拒绝候选时会继续查找下一个结束符。重复的起始符、独占围栏名或共享关键字会使 `gmd.New` 返回错误。扩展返回错误时，普通模式通过 `Warn` 报告并展示源码，严格模式返回排版错误。
+<details>
+<summary>测试环境与复现命令</summary>
 
-`ctx.FontSize` 随标题和表格变化。`ctx.TextBox` 返回文字块，`ctx.NewBlock` 创建绘制区域，`Place` 和 `Scale` 支持嵌套和缩放。行内块的 `Baseline` 为顶部到基线的距离，下降高度为 `Height - Baseline`。表格测宽后复用渲染结果。扩展须支持并发，渲染上下文仅在本次调用内有效。见[LaTeX 扩展实现](extension/latex/latex.go)。
-
-### Mermaid 图表（实验性）
-
-CLI 默认启用 [Mermaid 扩展](extension/mermaid/)，在同一文档中支持流程图、序列图、类图、状态图、甘特图、饼图、XY 图、实体关系图和思维导图，见[基础示例](example/diagrams.md)和[扩展示例](example/mermaid_extended.md)。原来分别导入的三个图表包已合并，迁移时只注册一次 `mermaid.New()`。Go 库按渲染器显式注册，未注册时显示普通代码块。二级包不保证语法兼容性或绘制准确性。
-
-```go
-import (
-    "github.com/lianhong2758/gmd"
-    "github.com/lianhong2758/gmd/extension/latex"
-    "github.com/lianhong2758/gmd/extension/mermaid"
-)
-
-func newRenderer() (*gmd.Renderer, error) {
-    return gmd.New(gmd.Options{
-        Extensions: []gmd.Extension{latex.New(), mermaid.New()},
-    })
-}
-```
-
-````markdown
-```mermaid
-flowchart TD
-    A([Start]) --> B{Ready?}
-    B -->|Yes| C[Run]
-    B -.->|No| A
-```
-````
+Windows 11
 
 ```sh
-go run ./cmd -in example/diagrams.md -out output/diagrams.svg
-```
-
-- 在 `mermaid` 或 `flowchart` 围栏中以 `flowchart` 或 `graph` 加方向开头。支持 `TD`、`TB`、`BT`、`LR`、`RL`，节点可写为 `A[x]`、`A(x)`、`A([x])`、`A{x}`、`A((x))`。支持 `-->`、`---`、`-.->`、条件标签、链式连接和单独一行的 `%%` 注释。
-- 可用 `mermaid.New(mermaid.Options{NodeGap: 36, RankGap: 56, FontSize: 18, LineWidth: 2})` 调整间距、字号和线宽。图形沿用主题和字体，居中并按需缩小。每图最多 64 KiB、256 个节点、512 条边。复杂回路和跨组连线可能交叉或重叠。
-- 自定义扩展可用 `diagram, err := mermaid.Parse(src)` 解析不带围栏的源码。检查错误后，在有效的扩展上下文中调用 `diagram.Render(ctx, mermaid.Options{})`。解析结果可并发复用，每次绘制使用独立上下文。用 `errors.As` 提取 `*mermaid.SyntaxError`，行号和语句起始列均从 1 开始，列按 Unicode 码点计算。
-- 流程图方向不区分大小写。支持嵌套的 `subgraph id[标题]`、组内 `direction LR`、`A & B --> C & D`、`==>`、`<-->`、`-- 是 -->`、`-. 否 .->`。标签可用双引号保护分号和括号，用 `<br/>` 换行。
-- 形状包括 `A[(数据库)]`、`B[[子程序]]`、`C{{六边形}}`、`D[/输入/]`、`E>说明]`、`F@{ shape: cyl, label: "存储" }` 等。`fa:fa-user`、`fa:fa-server`、`fa:fa-database`、`fa:fa-check` 和 `fa:fa-times` 在标签开头显示为内置简图。
-- `style`、`classDef`、`class` 和 `:::` 支持 `fill`、`stroke`、`color` 和 `stroke-width`。`linkStyle` 可针对已声明的连线设置颜色、宽度和虚线。颜色可用三位或六位十六进制值及部分英文色名。
-- `xychart` 和 `xychart-beta` 支持 `horizontal`、`title`、分类或数值 X 轴、数值 Y 轴及多组 `bar` 和 `line`。每图最多 16 组，每组最多 256 个数值，各组长度须一致。
-- `erDiagram` 支持实体、别名、逐行属性、PK/FK/UK、注释及 `USER ||--o{ ORDER : places` 一类的基数关系。`mindmap` 根据缩进绘制单根树，允许不同分支使用相同文字。
-- 跳过 Mermaid 围栏内的 YAML 前置配置与初始化指令。遇到无法应用的样式或未知 `@{shape: ...}` 时通过 `Options.Warn` 提示并保留图形，结构错误回退到代码块。`Options.Strict` 将警告视为错误。带行号的解析错误会同时标明 Markdown 原文位置。
-- 时序图在 `mermaid` 或 `sequence` 围栏中以 `sequenceDiagram` 开头。支持 `participant A as 客户端`、`autonumber`、`A->>+B: 请求`、`B-->>-A: 返回`、自调用和 `Note over A,B: 说明`。支持嵌套的 `alt/else`、`loop`、`opt`、`par/and`、`critical/option` 和 `break`，用 `end` 结束。每图最多 24 个参与者、256 个事件（含片段标记），最多嵌套 12 层。
-- 甘特图在 `mermaid` 或 `gantt` 围栏中以 `gantt` 开头。支持 `title`、`section`、`YYYY-MM-DD` 日期、按天或周计算的工期、`done`、`active`、`crit` 和零工期里程碑。例如 `开发 :active, dev, 2026-12-01, 1w` 和 `上线 :milestone, after dev, 0d`。任务必须写明起始日期或 `after` 依赖，结束日期不含当天，不排除周末。每图最多 256 个任务。
-- 类图用 `classDiagram` 声明。支持类成员块、`Order : +submit()`、继承、实现、组合、聚合、关联、依赖和关系标签。多重性合并显示在关系文字中。暂不支持命名空间。
-- 状态图用 `stateDiagram-v2` 或 `stateDiagram` 声明。支持 `[*]` 起止节点、`state "待付款" as Pending`、`Pending --> Paid : 支付成功` 和 `direction LR`，暂不支持复合状态。
-- 饼图用 `pie showData title 订单分布` 声明，每行写一项，如 `"已完成" : 42`。标题和 `showData` 可省略。最多 64 个正数，小于 10% 的扇区只在图例中显示百分比。
-- 运行 `go test -count=1 -run '^TestRenderDiagrams$' ./example` 在 `output/diagrams/` 生成三种主题的 PNG 和 SVG。
-- PNG 和 SVG 支持原生多边形。自定义画布可实现 [PolygonCanvas](polygon.go)，否则通过 `DrawImage` 接收多边形位图。
-
-## 渲染规则与限制
-
-| 内容 | 行为 |
-| --- | --- |
-| 图片 | PNG、JPEG、GIF 首帧、WebP；独占段落时居中，超宽等比缩小，不放大小图 |
-| GFM 表格 | 支持左、中、右对齐和单元格换行，不支持合并单元格 |
-| [定义列表](example/lists.md) | 术语独占一行，下一行以 `: ` 开头写释义。术语加粗，释义缩进，支持多条释义和多段正文 |
-| [任务列表](example/lists.md) | `- [ ]`、`- [x]` 和 `- [X]` 显示为静态矢量复选框。支持嵌套，有序任务保留编号 |
-| [GitHub Alerts](example/alerts_footnotes.md) | 顶层引用首行单独写 `> [!NOTE]`，后续引用行写正文。支持 NOTE、TIP、IMPORTANT、WARNING、CAUTION |
-| [脚注](example/alerts_footnotes.md) | 用 `[^id]` 引用、`[^id]: 内容` 定义。按首次引用顺序编号，重复引用共享编号，文末列出已引用的脚注。PNG 和 SVG 均不提供回跳链接 |
-| 代码 | 按围栏语言对整个代码块分词，再按宽度折行；未指定或无法识别语言时显示等宽纯文本 |
-| 公式 | 行内用 `$...$` 或 `\(...\)`，独立公式用 `$$...$$`、`\[...\]` 或 `math`、`latex` 围栏。支持分式、根式、上下标、求和、积分、矩阵等，不执行宏包或自定义宏 |
-| SVG | 文字转为可复用的字形路径，位图以 PNG 内嵌。查看端无需原字体，文字不能直接选中复制 |
-
-**资源访问**：命令行允许本地文件、Base64 和 HTTP(S) 图片，只用于可信文档。库默认不发起 HTTP 请求，但 `BaseDir` 不是访问边界。处理不可信输入时，应提供受限的 `Options.ImageLoader`。默认单图上限 16 MiB、2400 万像素；页面宽高分别不超过 16384、32767 像素，总面积不超过 4800 万像素。
-
-**错误处理**：默认用替代文本、问号或公式源码表示缺图、缺字或公式解析失败。通过 `Options.Warn` 接收警告，或设置 `Strict: true` 让排版返回错误。
-
-运行 `go test -count=1 -run '^TestRenderFlowcharts$' ./example` 可将[六组流程图用例](example/flowchart_cases.md)导出到 `output/flowcharts/`，包含三种内置主题及 420 像素窄版的 PNG 和 SVG。
-
-## 验证与示例图
-
-```powershell
-go test -count=1 ./...
-go vet ./...
-go test -count=1 -run TestRenderBuiltinThemes ./example
 go test -v -count=1 -run '^TestRenderStress$' ./example
 ```
 
-[渲染测试](example/render_test.go) 直接调用 Go 库，复用同一份排版结果生成 PNG 和 SVG。第三条命令将三个主题的预览图写入 `output/themes/`。命令行实现集中在 [cmd/main.go](cmd/main.go)。
-
-[压力测试](example/render_stress_test.go) 对同一份 [Markdown](example/stress.md) 分别关闭所有扩展和开启 LaTeX、Mermaid，覆盖公式和六类图表。两组均使用默认主题和 1200 像素宽度，各预热一次后计时 100 次，只计算排版与位图绘制。日志对比耗时、每百万像素耗时、分配量、GC 次数和进程 CPU 占用（Windows、Unix，单核为 100%）。预热后每组独立采样 Go 堆占用，Windows 还采样进程工作集。日志报告各组峰值及相对变化，2 ms 采样间隔可能漏掉短暂尖峰。关闭扩展时围栏显示为代码，输出高度和绘制内容会变化。使用 `-short` 跳过压力测试。
+</details>
