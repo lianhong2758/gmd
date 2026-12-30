@@ -67,21 +67,23 @@ func (d *Document) Draw(c Canvas) error {
 		raster.scaler = d.imageScaler
 		defer func() { raster.scaler = previous }()
 	}
-	for _, o := range d.ops {
-		var err error
-		switch {
-		case o.points != nil:
-			err = paintPolygon(c, o.points, o.ink, image.Rectangle{Max: d.Size()})
-		case o.img != nil:
-			err = c.DrawImage(ImageOp{o.x, o.y, o.w, o.h, o.img})
-		case o.text != "":
-			err = c.DrawText(TextRun{o.x, o.y, o.face.size, o.text, o.ink, o.face.f, o.bold, o.italic})
-		default:
-			err = c.DrawRect(Rect{o.x, o.y, o.w, o.h, o.radius, o.ink})
-		}
-		if err != nil {
+	for i := range d.ops {
+		if err := d.drawOp(c, &d.ops[i]); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (d *Document) drawOp(c Canvas, o *operation) error {
+	switch {
+	case o.points != nil:
+		return paintPolygon(c, o.points, o.ink, image.Rectangle{Max: d.Size()})
+	case o.img != nil:
+		return c.DrawImage(ImageOp{o.x, o.y, o.w, o.h, o.img})
+	case o.text != "":
+		return c.DrawText(TextRun{o.x, o.y, o.face.size, o.text, o.ink, o.face.f, o.bold, o.italic})
+	default:
+		return c.DrawRect(Rect{o.x, o.y, o.w, o.h, o.radius, o.ink})
+	}
 }

@@ -52,12 +52,17 @@ func (c *RasterCanvas) DrawPolygon(pts []Point, color string) error {
 	if err != nil {
 		return err
 	}
-	bounds := polygonBounds(pts).Intersect(c.dst.Bounds())
+	full := polygonBounds(pts)
+	bounds := full.Intersect(c.dst.Bounds())
 	if bounds.Empty() {
 		return nil
 	}
 	z := &c.shapes
-	for y := bounds.Min.Y; y < bounds.Max.Y; y += 128 {
+	start := bounds.Min.Y
+	if c.strip {
+		start = alignedBand(start, full.Min.Y, 128)
+	}
+	for y := start; y < bounds.Max.Y; y += 128 {
 		strip := image.Rect(bounds.Min.X, y, bounds.Max.X, min(y+128, bounds.Max.Y))
 		z.Reset(strip.Dx(), strip.Dy())
 		for i, p := range pts {

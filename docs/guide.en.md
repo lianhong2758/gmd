@@ -48,7 +48,7 @@ The three built-in themes are `white` (pure white with neutral grays), `github` 
 
 
 - **Bitmap options:** `Options.PNGCompression` accepts `png.DefaultCompression` (default), `png.BestSpeed`, `png.BestCompression`, or `png.NoCompression`. `Options.ImageScaler` selects `draw.CatmullRom` (default) or `draw.BiLinear`. Neither option changes SVG output.
-- **Canvas reuse:** PNG writes automatically pool private canvases with pixel buffers up to 32 MiB each. `Render()` and `Image()` return independent bitmaps.
+- **PNG memory use**: `WritePNG` and PNG file export reuse canvas and encoder buffers. Regular canvases reserve up to 25% extra capacity when growing, capped at 32 MiB per pooled pixel buffer. Pages requiring more than 32 MiB of RGBA pixels are drawn in strips and encoded as one PNG. Each strip targets 8 MiB and at most 2048 rows, plus 128 guard rows on either side. This excludes layout, source images and scaling scratch space. `Render()` and `Document.Image()` still return independent full bitmaps.
 - **One output:** `r.RenderToFile(src, path)` creates parent directories and writes to a temporary file before replacing the destination. Use `r.Render(src)` for an in-memory bitmap.
 - **Multiple outputs:** `doc.Size()` returns the page dimensions. Each call to `doc.Image()` creates a fresh bitmap. Writing the document again does not reparse Markdown or reload images. The caller closes the files.
 - **Custom canvas:** `doc.Draw(c)` calls `DrawRect`, `DrawText`, or `DrawImage` on a [Canvas](../canvas.go) in paint order. The origin is the top left; the Y coordinate of text is its baseline. To draw into an existing `*image.RGBA`, wrap it with `gmd.NewRasterCanvas(dst)` and call `Close()` after drawing to release the caches.

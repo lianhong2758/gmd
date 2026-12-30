@@ -42,13 +42,19 @@ func (r *Renderer) Render(src []byte) (image.Image, error) {
 //
 // 将排版结果绘制为位图并以 PNG 格式写入 w，不关闭 w。
 func (d *Document) WritePNG(w io.Writer) error {
-	c := acquirePNGCanvas(d.Size())
+	if d.width*d.height > maxPooledPixelsBytes/4 {
+		return d.writeStripPNG(w)
+	}
+	c := acquirePNGCanvas(d.Size(), false)
 	defer releasePNGCanvas(c)
 	if err := d.Draw(c); err != nil {
 		return err
 	}
-	enc := png.Encoder{CompressionLevel: d.pngCompression}
-	return enc.Encode(w, c.dst)
+	// The encoder can retain its input. Detach the pixel slice after encoding.
+	img := *c.dst
+	err := d.encodePNG(w, &img)
+	img = image.RGBA{}
+	return err
 }
 
 // WritePNG lays out Markdown and writes a PNG to w without closing it.

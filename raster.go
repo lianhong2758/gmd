@@ -26,6 +26,7 @@ type RasterCanvas struct {
 	colors map[string]*image.Uniform
 	shapes vector.Rasterizer
 	italic italicFace
+	strip  bool // PNG strip with vector guard rows
 }
 
 // NewRasterCanvas wraps dst without clearing it. Document.Draw paints the
@@ -68,31 +69,40 @@ func (d *Document) rasterize() (*image.RGBA, error) {
 
 // Only pool private PNG canvases. Draw repaints the opaque background first.
 // 仅复用 PNG 编码内部的画布。Draw 会先用不透明背景覆盖整个页面。
-var pngCanvases sync.Pool
+var pngCanvases, pngStrips sync.Pool
 
 const maxPooledPixelsBytes = 32 << 20
 
-func acquirePNGCanvas(size image.Point) *RasterCanvas {
-	rect := image.Rectangle{Max: size}
-	n := 4 * size.X * size.Y
-	if n <= maxPooledPixelsBytes {
-		if c, ok := pngCanvases.Get().(*RasterCanvas); ok {
-			if cap(c.dst.Pix) >= n {
-				c.dst.Pix = c.dst.Pix[:n]
-				c.dst.Stride = 4 * size.X
-				c.dst.Rect = rect
-			} else {
-				c.dst = image.NewRGBA(rect)
-			}
-			return c
-		}
+func acquirePNGCanvas(size image.Point, strip bool) *RasterCanvas {
+	pool := &pngCanvases
+	if strip {
+		pool = &pngStrips
 	}
-	return NewRasterCanvas(image.NewRGBA(rect))
+	c, _ := pool.Get().(*RasterCanvas)
+	if c == nil {
+		c = NewRasterCanvas(&image.RGBA{})
+	}
+	n := 4 * size.X * size.Y
+	if cap(c.dst.Pix) < n {
+		// Leave space for slightly taller pages without retaining oversized buffers.
+		capacity := max(n, min(n+n/4, maxPooledPixelsBytes))
+		c.dst.Pix = make([]byte, n, capacity)
+	}
+	c.dst.Pix = c.dst.Pix[:n]
+	c.dst.Stride = 4 * size.X
+	c.dst.Rect = image.Rectangle{Max: size}
+	c.strip = strip
+	return c
 }
 
 func releasePNGCanvas(c *RasterCanvas) {
 	c.Close()
-	if cap(c.dst.Pix) <= maxPooledPixelsBytes {
+	if cap(c.dst.Pix) > maxPooledPixelsBytes {
+		return
+	}
+	if c.strip {
+		pngStrips.Put(c)
+	} else {
 		pngCanvases.Put(c)
 	}
 }

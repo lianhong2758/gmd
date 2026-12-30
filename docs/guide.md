@@ -48,7 +48,7 @@ go run ./cmd -in example/report.md -width 850 -theme example/ocean.json -out out
 
 
 - **位图配置**：`Options.PNGCompression` 支持 `png.DefaultCompression`（默认）、`png.BestSpeed`、`png.BestCompression` 和 `png.NoCompression`。`Options.ImageScaler` 支持 `draw.CatmullRom`（默认）和 `draw.BiLinear`。两项均不改变 SVG 输出。
-- **画布复用**：写 PNG 时自动复用内部画布，单个像素缓冲区超过 32 MiB 时不缓存。`Render()` 和 `Image()` 返回独立位图。
+- **PNG 内存管理**：`WritePNG` 和 PNG 文件导出会复用画布和编码缓冲区。普通画布扩容时最多预留 25%，单个像素缓冲区最多缓存 32 MiB。预计完整 RGBA 画布超过 32 MiB 时，按条带绘制并输出一张 PNG。每条带最多 2048 行，目标像素预算为 8 MiB，另有上下各 128 行的边缘空间。排版指令、源图和缩放临时内存不计入该预算。`Render()` 和 `Document.Image()` 仍返回独立的完整位图。
 - **只输出一次**：用 `r.RenderToFile(src, path)` 自动建目录并先写临时文件，或用 `r.Render(src)` 获取位图。
 - **多次输出**：`doc.Size()` 返回页面尺寸，`doc.Image()` 每次生成独立位图。重复写出不会重新解析 Markdown 或加载图片，调用方负责关闭文件。
 - **自定义画布**：`doc.Draw(c)` 按图元的绘制顺序调用 [Canvas](../canvas.go) 的 `DrawRect`、`DrawText` 或 `DrawImage`。原点在左上角，文字的 Y 是基线。复用已有位图时，用 `gmd.NewRasterCanvas(dst)` 包装 `*image.RGBA`，绘制后调用 `Close()` 释放缓存。

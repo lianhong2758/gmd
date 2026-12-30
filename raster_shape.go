@@ -55,7 +55,11 @@ func (c *RasterCanvas) rectBand(clip image.Rectangle, x0, y0, x1, y1, upper, low
 	clip.Max.Y = min(clip.Max.Y, int(math.Ceil(y1)))
 	z := &c.shapes
 	const k = 0.55228475 // cubic approximation of a quarter circle / 用三次贝塞尔曲线近似四分之一圆弧
-	for y := clip.Min.Y; y < clip.Max.Y; y += 64 {
+	start := clip.Min.Y
+	if c.strip {
+		start = alignedBand(start, int(math.Floor(y0)), 64)
+	}
+	for y := start; y < clip.Max.Y; y += 64 {
 		strip := image.Rect(clip.Min.X, y, clip.Max.X, min(y+64, clip.Max.Y))
 		z.Reset(strip.Dx(), strip.Dy())
 		l, r := float32(x0-float64(strip.Min.X)), float32(x1-float64(strip.Min.X))

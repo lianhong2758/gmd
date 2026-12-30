@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -83,7 +82,7 @@ func writeStressReports(t *testing.T, width, rounds int, off, on stressResult) {
 	}
 }
 
-func stressMarkdown(width, rounds int, a, b stressResult, zh bool) (string, changeChart) {
+func stressMarkdown(width, rounds int, a, b stressResult, zh bool) (string, comparisonChart) {
 	tr := func(cn, en string) string {
 		if zh {
 			return cn
@@ -91,9 +90,9 @@ func stressMarkdown(width, rounds int, a, b stressResult, zh bool) (string, chan
 		return en
 	}
 	var table, doc strings.Builder
-	chart := changeChart{
-		title: tr("启用 LaTeX 和 Mermaid 后的变化幅度", "Change with LaTeX and Mermaid enabled"),
-		up:    tr("增加", "Increase"), down: tr("减少", "Decrease"),
+	chart := comparisonChart{
+		title: tr("实测值对比（各指标独立刻度）", "Measured values (scale per metric)"),
+		off:   tr("关闭扩展", "Extensions off"), on: "LaTeX + Mermaid",
 	}
 	fmt.Fprintf(&table, "| %s | %s | LaTeX + Mermaid | %s |\n|:---|---:|---:|---:|\n", tr("性能指标", "Metric"), tr("关闭扩展", "Extensions off"), tr("变化", "Change"))
 	row := func(label, x, y, delta string) { fmt.Fprintf(&table, "| %s | %s | %s | %s |\n", label, x, y, delta) }
@@ -102,15 +101,16 @@ func stressMarkdown(width, rounds int, a, b stressResult, zh bool) (string, chan
 		if x > 0 {
 			pct := 100 * (y/x - 1)
 			delta = fmt.Sprintf("%+.1f%%", pct)
-			if plot {
-				chart.rows = append(chart.rows, changeBar{label, pct})
-			}
 		}
-		row(label, fmt.Sprintf(format, x), fmt.Sprintf(format, y), delta)
+		values := [2]string{fmt.Sprintf(format, x), fmt.Sprintf(format, y)}
+		if plot {
+			chart.rows = append(chart.rows, comparisonRow{label, [2]float64{x, y}, values})
+		}
+		row(label, values[0], values[1], delta)
 	}
 	n := float64(rounds)
 	const mib = 1 << 20
-	metric(tr("输出像素", "Pixels"), fmt.Sprintf("%d x %%.0f", width), float64(a.height), float64(b.height), true)
+	metric(tr("输出像素", "Pixels"), fmt.Sprintf("%d × %%.0f px", width), float64(a.height), float64(b.height), true)
 	metric(tr("平均耗时", "Time per render"), "%.2f ms", a.elapsed*1000/n, b.elapsed*1000/n, true)
 	perMP := func(r stressResult) float64 { return r.elapsed * 1e9 / n / float64(width*r.height) }
 	metric(tr("每百万像素耗时", "Time per megapixel"), "%.2f ms", perMP(a), perMP(b), true)
@@ -131,29 +131,29 @@ func stressMarkdown(width, rounds int, a, b stressResult, zh bool) (string, chan
 	fmt.Fprintf(&doc, "## %s\n\n", tr("Markdown 渲染压力测试", "Markdown rendering benchmark"))
 	fmt.Fprintf(&doc, "%s/%s · %s · stress.md · ", runtime.GOOS, runtime.GOARCH, runtime.Version())
 	fmt.Fprintf(&doc, tr("每组预热 1 次，计时 %d 次", "1 warm-up + %d timed renders per run"), rounds)
-	doc.WriteString("\n\n~~~changes\n~~~\n\n")
+	doc.WriteString("\n\n~~~comparison\n~~~\n\n")
 	doc.WriteString(table.String())
 	doc.WriteString(tr("\n仅测排版与位图绘制，不含编码和写盘。CPU 单核为 100%，内存每 2 ms 采样一次。", "\nLayout and rasterization only. One CPU core = 100%. Memory sampled every 2 ms."))
 	return doc.String(), chart
 }
 
-// The chart is a report-local gmd fence. Every bar starts at the same origin;
-// length encodes magnitude, while the label and color preserve direction.
-type changeBar struct {
-	label string
-	pct   float64
+type comparisonRow struct {
+	label  string
+	raw    [2]float64
+	values [2]string
 }
-type changeChart struct {
-	title, up, down string
-	rows            []changeBar
+type comparisonChart struct {
+	title, off, on string
+	rows           []comparisonRow
 }
 
-func (changeChart) Name() string        { return "changes" }
-func (changeChart) Languages() []string { return []string{"changes"} }
-func (c changeChart) Render(ctx *gmd.RenderContext, _ string) (*gmd.Block, error) {
+func (comparisonChart) Name() string        { return "comparison" }
+func (comparisonChart) Languages() []string { return []string{"comparison"} }
+func (c comparisonChart) Render(ctx *gmd.RenderContext, _ string) (*gmd.Block, error) {
 	const blue, teal = "#2064bb", "#087b72"
+	const rowHeight = 68
 	w := ctx.Width
-	h := float64(len(c.rows))*44 + 88
+	h := float64(len(c.rows))*rowHeight + 82
 	b := ctx.NewBlock(w, h)
 	rect := func(x, y, width, height, r float64, color string) {
 		b.DrawRect(gmd.Rect{X: x, Y: y, Width: width, Height: height, Radius: r, Color: color})
@@ -161,7 +161,7 @@ func (c changeChart) Render(ctx *gmd.RenderContext, _ string) (*gmd.Block, error
 	rect(0, 0, w, h, 14, "#f1f6fc")
 	b.DrawText(24, 18, c.title, 22, ctx.Theme.Text)
 	x := w - 24
-	for i, label := range []string{c.down, c.up} {
+	for i, label := range []string{c.on, c.off} {
 		color := []string{teal, blue}[i]
 		tw, _ := ctx.MeasureText(label, 18)
 		x -= tw
@@ -170,26 +170,30 @@ func (c changeChart) Render(ctx *gmd.RenderContext, _ string) (*gmd.Block, error
 		x -= 48
 	}
 	rect(24, 60, w-48, 1, 0, "#d8e4ef")
-	left, limit := 0., 1.
+	var left, right float64
 	for _, row := range c.rows {
 		tw, _ := ctx.MeasureText(row.label, 19)
 		left = max(left, tw+56)
-		limit = max(limit, math.Abs(row.pct))
-	}
-	limit = math.Ceil(limit)
-	span := w - left - 138
-	for i, row := range c.rows {
-		y := 76 + 44*float64(i)
-		ink := blue
-		if row.pct < 0 {
-			ink = teal
+		for _, value := range row.values {
+			tw, _ = ctx.MeasureText(value, 18)
+			right = max(right, tw+48)
 		}
-		b.DrawText(24, y, row.label, 19, ctx.Theme.Text)
-		rect(left, y+4, span, 17, 8, "#dfe9f3")
-		rect(left, y+4, span*math.Abs(row.pct)/limit, 17, 8, ink)
-		value := fmt.Sprintf("%+.1f%%", row.pct)
-		tw, _ := ctx.MeasureText(value, 20)
-		b.DrawText(w-24-tw, y, value, 20, ink)
+	}
+	span := w - left - right
+	for i, row := range c.rows {
+		y := 72 + rowHeight*float64(i)
+		b.DrawText(24, y+13, row.label, 19, ctx.Theme.Text)
+		// Each pair shares a zero baseline and its own scale.
+		limit := max(row.raw[0], row.raw[1])
+		for j, ink := range []string{blue, teal} {
+			top := y + 26*float64(j)
+			rect(left, top+5, span, 14, 7, "#dfe9f3")
+			if row.raw[j] > 0 {
+				rect(left, top+5, span*row.raw[j]/limit, 14, 7, ink)
+			}
+			tw, _ := ctx.MeasureText(row.values[j], 18)
+			b.DrawText(w-24-tw, top, row.values[j], 18, ink)
+		}
 	}
 	return b, nil
 }
