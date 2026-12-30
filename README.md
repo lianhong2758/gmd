@@ -145,28 +145,6 @@ go run ./cmd -in example/report.md -out output/report.svg -theme github -width 8
 > [!TIP]
 > 命令行已启用 LaTeX 和 Mermaid。用 Go 绘制公式或图表时，请在 `Options.Extensions` 中[注册对应扩展](docs/guide.md#扩展与数学公式)。
 
-<details>
-<summary>展开查看 Markdown 源码示例</summary>
-
-````markdown
-## 发布清单
-
-- [x] 生成 **PNG**
-- [ ] 检查 SVG[^1]
-
-> [!NOTE]
-> 输出宽度为 `850` 像素。
-
-```mermaid
-flowchart LR
-    A[读取 Markdown] --> B[排版]
-    B --> C[PNG]
-    B --> D[SVG]
-```
-
-[^1]: SVG 中的文字会转为路径。
-````
-
 </details>
 
 ## 在 Go 中批量绘制 MD
@@ -210,17 +188,17 @@ func main() {
 
 ## 渲染性能
 
-![关闭扩展与启用 LaTeX 和 Mermaid 的平均耗时分别为 24.04 和 25.50 毫秒，平均分配量分别为 26.42 和 28.43 MiB](docs/performance.svg)
+![gmd 开启和关闭扩展时的渲染耗时、CPU 与内存对比](docs/performance.svg)
 
-[测试文档](example/stress.md)宽 1200 像素。关闭扩展时图表显示为代码，页面高 3302 像素；启用扩展后高 3609 像素。每组预热后绘制 100 次，仅统计排版和位图绘制，不含编码和写盘。
+gmd 用[自定义条形图](example/performance_test.go)和 Markdown 表格绘制这份[压力测试报告](example/render_stress_test.go)。每组预热后绘制 [stress.md](example/stress.md) 100 次。两组输出高度不同，可结合每次耗时和每百万像素耗时比较。
 
 <details>
-<summary>测试环境与复现命令</summary>
+<summary>重新生成性能报告</summary>
 
-Windows 11
+在项目根目录运行以下命令。省略 `-update-performance` 时只写入 `output/`。
 
 ```sh
-go test -v -count=1 -run '^TestRenderStress$' ./example
+go test -v -count=1 -run '^TestRenderStress$' ./example -update-performance
 ```
 
 </details>

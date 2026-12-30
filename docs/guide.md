@@ -148,3 +148,5 @@ go test -v -count=1 -run '^TestRenderStress$' ./example
 [渲染测试](../example/render_test.go) 直接调用 Go 库，复用同一份排版结果生成 PNG 和 SVG。第三条命令将三个主题的预览图写入 `output/themes/`。命令行实现集中在 [cmd/main.go](../cmd/main.go)。
 
 [压力测试](../example/render_stress_test.go) 对同一份 [Markdown](../example/stress.md) 分别关闭所有扩展和开启 LaTeX、Mermaid，覆盖公式和六类图表。两组均使用默认主题和 1200 像素宽度，各预热一次后计时 100 次，只计算排版与位图绘制。日志对比耗时、每百万像素耗时、分配量、GC 次数和进程 CPU 占用（Windows、Unix，单核为 100%）。预热后每组独立采样 Go 堆占用，Windows 还采样进程工作集。日志报告各组峰值及相对变化，2 ms 采样间隔可能漏掉短暂尖峰。关闭扩展时围栏显示为代码，输出高度和绘制内容会变化。使用 `-short` 跳过压力测试。
+
+计时结束后，[报告生成器](../example/performance_test.go) 用 gmd 将图表和表格绘制为 `output/performance.svg` 和 `output/performance.en.svg`。在压力测试命令末尾加 `-update-performance` 可将报告同步到 `docs/`。可通过环境变量 `GMD_REPORT_FONT` 指定中文字体文件。找不到中文字体时，两份输出均为英文，保留 `docs/` 中原有的中文报告。

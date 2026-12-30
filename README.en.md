@@ -210,17 +210,17 @@ Change `.png` to `.svg` for vector output.
 
 ## Rendering performance
 
-![Mean render time was 24.04 ms with extensions off and 25.50 ms with LaTeX and Mermaid. Allocations averaged 26.42 and 28.43 MiB per render.](docs/performance.en.svg)
+![gmd rendering time, CPU and memory with and without extensions](docs/performance.en.svg)
 
-The [test document](example/stress.md) is 1200 px wide. With extensions off, diagrams appear as code and the page is 3302 px tall. With extensions on, it is 3609 px tall. Each run measures 100 renders after warm-up, including layout and rasterization but excluding encoding and disk writes.
+gmd renders this report from [the stress test](example/render_stress_test.go) using a [custom bar chart](example/performance_test.go) and a Markdown table. Each run measures 100 renders of [stress.md](example/stress.md) after warm-up. Output heights differ, so compare time per megapixel as well as time per render.
 
 <details>
-<summary>Environment and reproduction</summary>
+<summary>Regenerate the report</summary>
 
-Windows amd64 · AMD Ryzen 7 5800H · Go 1.27.5
+Run from the repository root. Omit `-update-performance` to write only to `output/`.
 
 ```sh
-go test -v -count=1 -run '^TestRenderStress$' ./example
+go test -v -count=1 -run '^TestRenderStress$' ./example -update-performance
 ```
 
 </details>

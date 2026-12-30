@@ -79,13 +79,7 @@ func TestRenderStress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	type result struct {
-		elapsed   time.Duration
-		allocated float64
-		height    int
-		peak      memoryPeak
-	}
-	measure := func(name string, extensions []gmd.Extension) result {
+	measure := func(name string, extensions []gmd.Extension) stressResult {
 		t.Helper()
 		r, err := gmd.New(gmd.Options{Width: width, Strict: true, Extensions: extensions})
 		if err != nil {
@@ -129,13 +123,19 @@ func TestRenderStress(t *testing.T) {
 		if peak.workingSet > 0 {
 			t.Logf("%s 进程工作集采样峰值 %.2f MiB", name, float64(peak.workingSet)/mib)
 		}
-		return result{elapsed, allocated, bounds.Dy(), peak}
+		return stressResult{
+			elapsed: elapsed.Seconds(), cpu: cpu.Seconds(), allocated: allocated,
+			height: bounds.Dy(), peak: peak, gc: after.NumGC - before.NumGC,
+			heapStart: float64(before.HeapAlloc) / mib, heapEnd: float64(after.HeapAlloc) / mib,
+		}
 	}
 	off := measure("无扩展", nil)
 	on := measure("全扩展", allExtensions())
-	t.Logf("全扩展相对无扩展，耗时 %+.1f%%，分配 %+.1f%%，像素 %+.1f%%", 100*(on.elapsed.Seconds()/off.elapsed.Seconds()-1), 100*(on.allocated/off.allocated-1), 100*(float64(on.height)/float64(off.height)-1))
+	t.Logf("全扩展相对无扩展，耗时 %+.1f%%，分配 %+.1f%%，像素 %+.1f%%", 100*(on.elapsed/off.elapsed-1), 100*(on.allocated/off.allocated-1), 100*(float64(on.height)/float64(off.height)-1))
 	t.Logf("全扩展相对无扩展，Go 堆采样峰值 %+.1f%%", 100*(float64(on.peak.heap)/float64(off.peak.heap)-1))
 	if off.peak.workingSet > 0 && on.peak.workingSet > 0 {
 		t.Logf("全扩展相对无扩展，进程工作集采样峰值 %+.1f%%", 100*(float64(on.peak.workingSet)/float64(off.peak.workingSet)-1))
 	}
+	// Generate the reports only after both timed runs and memory sampling finish.
+	writeStressReports(t, width, rounds, off, on)
 }
