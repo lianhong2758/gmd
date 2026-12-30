@@ -98,11 +98,12 @@ func (d *graphLayout) draw(ctx *gmd.RenderContext) *gmd.Block {
 		if e.label != "" {
 			labels = append(labels, caption{label, e})
 		}
-		if a.shape == "er" {
+		switch a.shape {
+		case "er":
 			d.erConnector(b, pts, e, t.MutedText, t.Background)
-		} else if a.shape == "class" {
+		case "class":
 			d.classConnector(b, pts, e.kind, t.MutedText, t.Background)
-		} else {
+		default:
 			if a.child != nil && a != e.originalFrom {
 				pts = d.alignPort(pts, a, e.originalFrom, true)
 			}

@@ -127,9 +127,10 @@ func (d *graphLayout) drawNode(b *gmd.Block, c *gmd.RenderContext, v *layoutNode
 			}
 			b.DrawPolygon(pts, color)
 		default:
-			if v.shape == "(" {
+			switch v.shape {
+			case "(":
 				r.Radius = max(8, t.Radius)
-			} else if v.shape == "([" {
+			case "([":
 				r.Radius = h / 2
 			}
 			b.DrawRect(r)

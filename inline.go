@@ -49,9 +49,10 @@ func (p *flow) flush(force bool) {
 	h := max(p.lineHeight, up+down)
 	y := p.result.h + (h-up-down)/2 + up
 	x := 0.
-	if p.align == ext.AlignCenter {
+	switch p.align {
+	case ext.AlignCenter:
 		x = (p.result.w - p.used) / 2
-	} else if p.align == ext.AlignRight {
+	case ext.AlignRight:
 		x = p.result.w - p.used
 	}
 	if p.result.h == 0 {

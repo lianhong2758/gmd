@@ -140,9 +140,10 @@ func alertIcon(kind string, size float64, ink, fill string) box {
 		stroke(Point{8, 2}, Point{16, 2}, Point{22, 8}, Point{22, 16}, Point{16, 22}, Point{8, 22}, Point{2, 16}, Point{2, 8}, Point{8, 2})
 	}
 	y := 8.
-	if kind == "Important" {
+	switch kind {
+	case "Important":
 		y = 6
-	} else if kind == "Warning" {
+	case "Warning":
 		y = 10
 	}
 	stroke(Point{12, y}, Point{12, y + 4.5})
