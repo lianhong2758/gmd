@@ -11,15 +11,16 @@ import (
 )
 
 type series struct {
-	kind   string
-	values []float64
+	kind, name string
+	values     []float64
 }
 type xyChart struct {
-	horizontal  bool
-	title, x, y string
-	labels      []string
-	lo, hi      float64
-	data        []series
+	horizontal, hideLegend, labelsOn, outside bool
+	palette                                   []string
+	title, x, y                               string
+	labels                                    []string
+	lo, hi                                    float64
+	data                                      []series
 }
 
 func xyNumber(s string) (float64, error) {
@@ -131,6 +132,15 @@ func parseXY(lines []sourceLine) (*xyChart, error) {
 			if len(c.data) >= 16 {
 				return nil, ln.errorf("too many series")
 			}
+			var name string
+			if strings.HasPrefix(rest, "\"") {
+				end := strings.Index(rest[1:], "\"")
+				if end < 1 {
+					return nil, ln.errorf("expected series name")
+				}
+				name = rest[1 : 1+end]
+				rest = strings.TrimSpace(rest[end+2:])
+			}
 			values, e := xyList(rest)
 			if e != nil {
 				return nil, ln.errorf("%w", e)
@@ -139,7 +149,7 @@ func parseXY(lines []sourceLine) (*xyChart, error) {
 				return nil, ln.errorf("series length mismatch")
 			}
 			count = len(values)
-			row := series{kind: key}
+			row := series{kind: key, name: name}
 			for _, s := range values {
 				n, e := xyNumber(s)
 				if e != nil {
@@ -228,13 +238,72 @@ func (q *xyChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 	} else {
 		w = max(w, n*(maxWidth(q.labels)+14))
 	}
+	legendY := top
+	if sideName != "" {
+		legendY -= size * 1.8
+	}
+	legendH := 0.
+	if !q.hideLegend {
+		for _, s := range q.data {
+			if s.name != "" {
+				tw, _ := c.MeasureText(s.name, size)
+				w = max(w, tw+size*2)
+				legendH += size * 1.55
+			}
+		}
+	}
+	top += legendH
+	labelW := 0.
+	if q.labelsOn {
+		bars := 0
+		for _, s := range q.data {
+			if s.kind == "bar" {
+				bars++
+				for _, v := range s.values {
+					tw, _ := c.MeasureText(numberLabel(v), size*.85)
+					labelW = max(labelW, tw)
+				}
+			}
+		}
+		if bars > 0 {
+			if q.horizontal {
+				h = max(h, n*float64(bars)*size*2.1)
+				left += labelW + 8
+				right += labelW + 8
+			} else {
+				w = max(w, n*float64(bars)*(labelW+10)/.74)
+				top += size * 1.5
+				h += size
+			}
+		}
+	}
 	titleW, _ := draw.MeasureLines(c, q.title, size*1.3)
 	w = max(w, titleW-left-right+20, maxWidth([]string{sideName, bottomName})+12)
 	width := left + w + right
 	if width > c.Width && size*c.Width/width < 3 {
 		return nil, fmt.Errorf("XY chart too wide")
 	}
-	b := c.NewBlock(width, top+h+size*4.5)
+	bottomGap := 0.
+	if q.labelsOn && !q.horizontal {
+		bottomGap = size * 1.3
+	}
+	b := c.NewBlock(width, top+h+size*4.5+bottomGap)
+	colorAt := func(i int) string {
+		if len(q.palette) > 0 {
+			return q.palette[i%len(q.palette)]
+		}
+		return draw.XYColor(i, t.Link)
+	}
+	if !q.hideLegend {
+		for i, s := range q.data {
+			if s.name == "" {
+				continue
+			}
+			draw.Circle(b, point{X: left + size*.4, Y: legendY}, size*.32, colorAt(i))
+			draw.Label(b, c, s.name, left+size*1.2, legendY, size, t.Text)
+			legendY += size * 1.55
+		}
+	}
 	text := func(s string, x, y float64) { draw.Centered(b, c, s, x, y, size, t.Text) }
 	if q.title != "" {
 		draw.Centered(b, c, q.title, width/2, size*1.2, size*1.3, t.Text)
@@ -244,7 +313,7 @@ func (q *xyChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 		text(sideName, left+tw/2, top-size*1.5)
 	}
 	if bottomName != "" {
-		text(bottomName, left+w/2, top+h+size*3.3)
+		text(bottomName, left+w/2, top+h+bottomGap+size*3.3)
 	}
 	at := func(cat, value float64) point {
 		if q.horizontal {
@@ -269,7 +338,7 @@ func (q *xyChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 			tw, _ := c.MeasureText(s, size)
 			text(s, left-tw/2-10, p.Y)
 		} else {
-			text(s, p.X, top+h+size*1.35)
+			text(s, p.X, top+h+bottomGap+size*1.35)
 		}
 	}
 	normalize := func(v float64) float64 { return (v - q.lo) / (q.hi - q.lo) }
@@ -288,7 +357,7 @@ func (q *xyChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 			if s.kind != kind {
 				continue
 			}
-			col := draw.XYColor(j, t.Link)
+			col := colorAt(j)
 			var prev point
 			for i, value := range s.values {
 				cat := (float64(i) + .5) / n
@@ -299,6 +368,26 @@ func (q *xyChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 					a, z := at(start, zero), at(start+.92*unit, v)
 					if value != min(q.hi, max(q.lo, 0)) {
 						b.DrawRect(gmd.Rect{X: min(a.X, z.X), Y: min(a.Y, z.Y), Width: math.Abs(a.X - z.X), Height: math.Abs(a.Y - z.Y), Color: col, Radius: 2})
+					}
+					if q.labelsOn {
+						str := numberLabel(value)
+						tw, _ := c.MeasureText(str, size*.85)
+						x, y := (a.X+z.X)/2, (a.Y+z.Y)/2
+						ink := "#ffffff"
+						rgb, _ := strconv.ParseUint(strings.TrimPrefix(col, "#"), 16, 32)
+						if 299*(rgb>>16)+587*((rgb>>8)&255)+114*(rgb&255) > 145000 {
+							ink = "#142232"
+						}
+						if q.horizontal {
+							if q.outside || math.Abs(a.X-z.X) < tw+8 {
+								x = z.X + math.Copysign(tw/2+5, value)
+								ink = t.Text
+							}
+						} else if q.outside || math.Abs(a.Y-z.Y) < size*1.4 {
+							y = z.Y - math.Copysign(size*.75, value)
+							ink = t.Text
+						}
+						draw.Centered(b, c, str, x, y, size*.85, ink)
 					}
 				} else {
 					p := at(cat, v)
@@ -315,4 +404,50 @@ func (q *xyChart) draw(c *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 		}
 	}
 	return b, nil
+}
+
+// Read only the supported scalar keys in Mermaid front matter.
+func (q *xyChart) configure(src string, header int, warn func(error)) {
+	section := ""
+	for i, line := range strings.SplitN(src, "\n", header) {
+		if i+1 >= header {
+			break
+		}
+		key, v, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if !ok {
+			continue
+		}
+		v = strings.Trim(strings.TrimSpace(v), "'\"")
+		if v == "" {
+			section = strings.ToLower(key)
+			continue
+		}
+		if section != "xychart" {
+			continue
+		}
+		switch key {
+		case "showLegend", "showDataLabel", "showDataLabelOutsideBar":
+			if v != "true" && v != "false" {
+				warn(fmt.Errorf("expected boolean %s", key))
+				continue
+			}
+			switch key {
+			case "showLegend":
+				q.hideLegend = v == "false"
+			case "showDataLabel":
+				q.labelsOn = v == "true"
+			case "showDataLabelOutsideBar":
+				q.outside = v == "true"
+			}
+		case "plotColorPalette":
+			for _, token := range strings.Split(v, ",") {
+				color := draw.CSSColor(strings.TrimSpace(token))
+				if color == "" {
+					warn(fmt.Errorf("invalid XY color %q", token))
+					continue
+				}
+				q.palette = append(q.palette, color)
+			}
+		}
+	}
 }

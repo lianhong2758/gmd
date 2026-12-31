@@ -67,6 +67,10 @@ Custom extensions now need a non-empty `Name() string`, for example `func (Chart
 
 `ctx.FontSize` follows heading and table sizing. Use `ctx.TextBox` for measured text, `ctx.NewBlock` for local drawings, and `Place` and `Scale` for composition. The inline `Baseline` is measured from the top. Descent equals `Height - Baseline`. Tables reuse measured results. Support concurrent calls and use each context only during its own render. See the [LaTeX implementation](../extension/latex/latex.go).
 
+### SVG images
+
+`![Status](release.svg =320x)` uses the core image loader without extensions. Local files, Base64 and percent-encoded SVG data URLs work by default. HTTP(S) requires `gmd.LoadImage`. PNG rasterizes at the target size and SVG embeds a reserialized vector image. Use static SVG. Text depends on installed fonts. External and nested images inside SVG are disabled. The input limit is 16 MiB, with a 24 megapixel limit for intrinsic and raster dimensions.
+
 ### Mermaid diagrams (experimental)
 
 The CLI enables the [Mermaid extension](../extension/mermaid/) by default. See the [six basic diagrams](../example/diagrams.md) and [extended examples](../example/mermaid_extended.md) for all nine types. Replace the three previous extension imports and registrations with a single `mermaid.New()`. In Go, register extensions per renderer. Unregistered fences remain code blocks. Extension packages do not guarantee syntax compatibility or rendering accuracy.
@@ -105,7 +109,9 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 - `style`, `classDef`, `class` and `:::` support fill, stroke, color and stroke-width. Use `linkStyle` after declaring edges. Colors accept short or full hex and selected names.
 - `xychart` and `xychart-beta` support horizontal orientation, titles, categorical or numeric X axes, numeric Y axes and mixed bar and line series. Use up to 16 equal-length series with up to 256 points each.
 - `erDiagram` supports aliases, attributes, PK/FK/UK, comments and relationships such as `USER ||--o{ ORDER : places`. `mindmap` draws an indented single-root tree.
-- YAML front matter and init directives inside the fence are skipped. Unsupported style properties and unknown shape names trigger `Options.Warn` and allow drawing to continue. Structural errors fall back to code. `Options.Strict` treats warnings as errors. Line-specific diagnostics include the Markdown source position.
+- The [gallery](../example/mermaid_gallery.md) demonstrates timeline, journey, kanban, packet, quadrant, radar, treemap, Git and Sankey diagrams. See the [support matrix](guide.mermaid.md) for limits.
+- Name a series with `bar "Name" [1, 2]` or `line "Name" [1, 2]` for a legend. Indented YAML supports `showLegend`, `showDataLabel` and `showDataLabelOutsideBar` under `config.xyChart`, plus `config.themeVariables.xyChart.plotColorPalette`.
+- Other front matter settings and init directives are skipped. Unsupported style properties and unknown shape names trigger `Options.Warn` and allow drawing to continue. Structural errors fall back to code. `Options.Strict` treats warnings as errors. Line-specific diagnostics include the Markdown source position.
 - Start a `mermaid` or `sequence` fence with `sequenceDiagram`. Use `participant A as Client`, `autonumber`, `A->>+B: request`, `B-->>-A: reply`, self calls and `Note over A,B: text`. Nest `alt/else`, `loop`, `opt`, `par/and`, `critical/option` and `break` up to 12 levels deep. Close each with `end`. Fragment markers count as events. Limits are 24 participants and 256 events.
 - Start a `mermaid` or `gantt` fence with `gantt`. Use `title`, `section`, `YYYY-MM-DD` dates, day or week durations, `done`, `active`, `crit` and milestones of zero or positive duration. The diamond marks the midpoint. Dependent tasks start at the end of the milestone. For example, use `Build :active, dev, 2026-12-01, 1w` followed by `Ship :milestone, after dev, 0d`. Each task needs a start date or an `after` dependency. End dates are exclusive and weekends count. Limit of 256 tasks.
 - Start class diagrams with `classDiagram`. Class blocks, inline members such as `Order : +submit()`, inheritance, realization, composition, aggregation, association, dependency and relation labels are supported. Multiplicities share the relationship label. Namespaces are unsupported.
@@ -118,7 +124,7 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 
 | Content | Behavior |
 | --- | --- |
-| Images | PNG, JPEG, the first frame of a GIF, and WebP. Standalone images are centered. Oversized images scale down proportionally; smaller images keep their original size by default. |
+| Images | PNG, JPEG, the first frame of a GIF, WebP and SVG. Standalone images are centered. Oversized images scale down proportionally; smaller images keep their original size by default. |
 | [Image sizing](../example/image_alerts.md) | `![alt](a.png =200x100)` sets both dimensions in pixels and may stretch the image. Use `=200x`, `=x100` or `=50%` for proportional sizing by width, height or percentage of available width. Use positive integers. Oversized images scale down to fit. |
 | GFM tables | Left, center, and right alignment with wrapping inside cells. No merged cells. |
 | [Definition lists](../example/lists.md) | Put the term on its own line and start each definition with `: ` on the following lines. Terms are bold. Indented definitions can contain multiple paragraphs. |

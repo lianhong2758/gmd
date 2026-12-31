@@ -25,7 +25,13 @@ func New(options ...Options) gmd.FenceExtension {
 
 func (renderer) Name() string { return "mermaid" }
 func (renderer) Languages() []string {
-	return []string{"mermaid", "flowchart", "sequence", "sequencediagram", "gantt", "classdiagram", "statediagram", "statediagram-v2", "pie", "xychart", "xychart-beta", "erdiagram", "mindmap"}
+	return []string{
+		"mermaid", "flowchart", "sequence", "sequencediagram", "gantt",
+		"classdiagram", "statediagram", "statediagram-v2", "pie", "xychart",
+		"xychart-beta", "erdiagram", "mindmap", "timeline", "journey", "kanban",
+		"packet", "packet-beta", "treemap", "treemap-beta", "radar", "radar-beta",
+		"quadrantchart", "gitgraph", "sankey", "sankey-beta",
+	}
 }
 
 func (r renderer) Render(ctx *gmd.RenderContext, src string) (*gmd.Block, error) {

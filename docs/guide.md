@@ -67,6 +67,10 @@ go run ./cmd -in example/report.md -width 850 -theme example/ocean.json -out out
 
 `ctx.FontSize` 随标题和表格变化。`ctx.TextBox` 返回文字块，`ctx.NewBlock` 创建绘制区域，`Place` 和 `Scale` 支持嵌套和缩放。行内块的 `Baseline` 为顶部到基线的距离，下降高度为 `Height - Baseline`。表格测宽后复用渲染结果。扩展须支持并发，渲染上下文仅在本次调用内有效。见[LaTeX 扩展实现](../extension/latex/latex.go)。
 
+### SVG 插图
+
+`![状态](release.svg =320x)` 直接走主包图片加载器，无需注册扩展。支持本地文件、Base64 和百分号编码的 SVG 数据 URL。网络图片仍需启用 `gmd.LoadImage`。PNG 按目标尺寸绘制，SVG 输出嵌入重新序列化的矢量图。使用静态 SVG，文字字体取决于本机，插图内部不加载外部图片或嵌套图片。输入上限 16 MiB，原始尺寸和栅格化尺寸均限制为 2400 万像素。
+
 ### Mermaid 图表（实验性）
 
 CLI 默认启用 [Mermaid 扩展](../extension/mermaid/)，在同一文档中支持流程图、序列图、类图、状态图、甘特图、饼图、XY 图、实体关系图和思维导图，见[基础示例](../example/diagrams.md)和[扩展示例](../example/mermaid_extended.md)。原来分别导入的三个图表包已合并，迁移时只注册一次 `mermaid.New()`。Go 库按渲染器显式注册，未注册时显示普通代码块。二级包不保证语法兼容性或绘制准确性。
@@ -106,7 +110,9 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 - `style`、`classDef`、`class` 和 `:::` 支持 `fill`、`stroke`、`color` 和 `stroke-width`。`linkStyle` 可针对已声明的连线设置颜色、宽度和虚线。颜色可用三位或六位十六进制值及部分英文色名。
 - `xychart` 和 `xychart-beta` 支持 `horizontal`、`title`、分类或数值 X 轴、数值 Y 轴及多组 `bar` 和 `line`。每图最多 16 组，每组最多 256 个数值，各组长度须一致。
 - `erDiagram` 支持实体、别名、逐行属性、PK/FK/UK、注释及 `USER ||--o{ ORDER : places` 一类的基数关系。`mindmap` 根据缩进绘制单根树，允许不同分支使用相同文字。
-- 跳过 Mermaid 围栏内的 YAML 前置配置与初始化指令。遇到无法应用的样式或未知 `@{shape: ...}` 时通过 `Options.Warn` 提示并保留图形，结构错误回退到代码块。`Options.Strict` 将警告视为错误。带行号的解析错误会同时标明 Markdown 原文位置。
+- [图表示例](../example/mermaid_gallery.md)涵盖时间线、用户旅程、看板、数据包、象限图、雷达图、矩形树图、Git 分支图和桑基图。各图的语法范围见[兼容性清单](guide.mermaid.md)。
+- XY 图用 `bar "名称" [1, 2]` 或 `line "名称" [1, 2]` 自动生成图例。YAML 前置配置支持 `config.xyChart` 下的 `showLegend`、`showDataLabel`、`showDataLabelOutsideBar` 以及 `config.themeVariables.xyChart.plotColorPalette`。使用分行缩进格式。
+- 其他 YAML 配置和初始化指令会跳过。遇到无法应用的样式或未知 `@{shape: ...}` 时通过 `Options.Warn` 提示并保留图形，结构错误回退到代码块。`Options.Strict` 将警告视为错误。带行号的解析错误会同时标明 Markdown 原文位置。
 - 时序图在 `mermaid` 或 `sequence` 围栏中以 `sequenceDiagram` 开头。支持 `participant A as 客户端`、`autonumber`、`A->>+B: 请求`、`B-->>-A: 返回`、自调用和 `Note over A,B: 说明`。支持嵌套的 `alt/else`、`loop`、`opt`、`par/and`、`critical/option` 和 `break`，用 `end` 结束。每图最多 24 个参与者、256 个事件（含片段标记），最多嵌套 12 层。
 - 甘特图在 `mermaid` 或 `gantt` 围栏中以 `gantt` 开头。支持 `title`、`section`、`YYYY-MM-DD` 日期、按天或周计算的工期、`done`、`active`、`crit` 和里程碑。里程碑允许零工期或正工期，菱形位于工期中点，后续任务从里程碑结束时开始。例如 `开发 :active, dev, 2026-12-01, 1w` 和 `上线 :milestone, after dev, 0d`。任务必须写明起始日期或 `after` 依赖，结束日期不含当天，不排除周末。每图最多 256 个任务。
 - 类图用 `classDiagram` 声明。支持类成员块、`Order : +submit()`、继承、实现、组合、聚合、关联、依赖和关系标签。多重性合并显示在关系文字中。暂不支持命名空间。
@@ -119,7 +125,7 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 
 | 内容 | 行为 |
 | --- | --- |
-| 图片 | PNG、JPEG、GIF 首帧、WebP；独占段落时居中，超宽等比缩小，默认不放大小图 |
+| 图片 | PNG、JPEG、GIF 首帧、WebP、SVG；独占段落时居中，超宽等比缩小，默认不放大小图 |
 | [自定义图片尺寸](../example/image_alerts.md) | `![图](a.png =200x100)` 指定像素宽高，可能改变原比例。`=200x`、`=x100` 或 `=50%` 分别按宽度、高度或可用宽度的百分比等比缩放。尺寸使用正整数，超宽时等比缩小 |
 | GFM 表格 | 支持左、中、右对齐和单元格换行，不支持合并单元格 |
 | [定义列表](../example/lists.md) | 术语独占一行，下一行以 `: ` 开头写释义。术语加粗，释义缩进，支持多条释义和多段正文 |

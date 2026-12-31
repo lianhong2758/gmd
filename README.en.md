@@ -85,6 +85,7 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 | √ | Inline images | ` ![alt](image.png) ` |
 | √ | Reference images | ` ![alt][id] ↵ ↵ [id]: image.png ` |
 | √ | Local images | ` PNG / JPEG / GIF (frame 1) / WebP ` |
+| √ | SVG images | ` ![Build](release.svg =320x) ` |
 | √ | Remote images (library requires a loader) | ` ![alt](https://example.org/a.png) ` |
 | √ | Data URLs | ` ![alt](data:image/png;base64,...) ` |
 | √ | [Image size attributes](example/image_alerts.md) | ` ![alt](a.png =200x100) ` |
@@ -135,7 +136,9 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 | √ | XY bar and line charts | ` xychart / xychart-beta ` |
 | √ | Entity relationship diagrams | ` erDiagram ` |
 | √ | Mind maps | ` mindmap ` |
-| × | Sankey, timeline and journey diagrams | ` sankey-beta / timeline / journey ` |
+| √ | [Sankey, timeline and journey diagrams](example/mermaid_gallery.md) | ` sankey / timeline / journey ` |
+| √ | [Kanban, packet and Git graphs](example/mermaid_gallery.md) | ` kanban / packet / gitGraph ` |
+| √ | [Quadrant, radar and treemap charts](example/mermaid_gallery.md) | ` quadrantChart / radar / treemap ` |
 | × | Other diagram engines (no built-in support) | ` plantuml / dot ` |
 
 </details>

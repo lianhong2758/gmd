@@ -6,6 +6,7 @@ require (
 	github.com/alecthomas/chroma/v2 v2.20.0
 	github.com/caelyreth/untie v0.5.3
 	github.com/go-fonts/dejavu v0.3.4
+	github.com/xo/okage v0.28.2
 	github.com/yuin/goldmark v1.7.13
 	golang.org/x/image v0.47.0
 )

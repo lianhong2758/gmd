@@ -85,6 +85,7 @@ go run ./cmd -in example/report.md -out output/report.svg -theme github -width 8
 | √ | 行内图片 | ` ![alt](image.png) ` |
 | √ | 引用式图片 | ` ![alt][id] ↵ ↵ [id]: image.png ` |
 | √ | 本地位图 | ` PNG / JPEG / GIF (frame 1) / WebP ` |
+| √ | SVG 矢量插图 | ` ![Build](release.svg =320x) ` |
 | √ | 网络图片（库需配置加载器） | ` ![alt](https://example.org/a.png) ` |
 | √ | 内嵌图片 | ` ![alt](data:image/png;base64,...) ` |
 | √ | [自定义图片尺寸语法](example/image_alerts.md) | ` ![alt](a.png =200x100) ` |
@@ -135,7 +136,9 @@ go run ./cmd -in example/report.md -out output/report.svg -theme github -width 8
 | √ | XY 柱状图、折线图 | ` xychart / xychart-beta ` |
 | √ | 实体关系图 | ` erDiagram ` |
 | √ | 思维导图 | ` mindmap ` |
-| × | 桑基图、时间线、用户旅程图 | ` sankey-beta / timeline / journey ` |
+| √ | [桑基图、时间线、用户旅程图](example/mermaid_gallery.md) | ` sankey / timeline / journey ` |
+| √ | [看板、数据包图、Git 分支图](example/mermaid_gallery.md) | ` kanban / packet / gitGraph ` |
+| √ | [象限图、雷达图、矩形树图](example/mermaid_gallery.md) | ` quadrantChart / radar / treemap ` |
 | × | 其他绘图引擎（未内置） | ` plantuml / dot ` |
 
 </details>
@@ -187,6 +190,8 @@ func main() {
 将 `.png` 改为 `.svg` 即可输出矢量图。
 
 ## 渲染性能
+
+该性能测试使用超长md做极限测试,峰值为200+Mb,日常低速率使用仅为30+Mb,测试结果仅供参考
 
 ![gmd 开启和关闭扩展时的渲染耗时、CPU 与内存对比](docs/performance.svg)
 

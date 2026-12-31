@@ -144,6 +144,13 @@ func (c *RasterCanvas) DrawImage(o ImageOp) error {
 	if dst.Empty() || !dst.Overlaps(c.dst.Bounds()) {
 		return nil
 	}
+	if v, ok := o.Source.(*svgImage); ok {
+		im, err := v.raster(dst.Size())
+		if err != nil {
+			return err
+		}
+		o.Source = im
+	}
 	src := o.Source.Bounds()
 	if dst.Size() == src.Size() {
 		draw.Draw(c.dst, dst, o.Source, src.Min, draw.Over)

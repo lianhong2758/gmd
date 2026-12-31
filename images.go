@@ -29,6 +29,9 @@ func decodeImage(r io.Reader) (image.Image, error) {
 	if len(data) > imageLimit {
 		return nil, fmt.Errorf("image exceeds 16 MiB")
 	}
+	if raw := bytes.TrimSpace(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})); len(raw) > 0 && raw[0] == '<' {
+		return decodeSVG(raw)
+	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
@@ -43,6 +46,16 @@ func decodeImage(r io.Reader) (image.Image, error) {
 func localImage(base, src string) (image.Image, error) {
 	if strings.HasPrefix(src, "data:image/") {
 		head, data, ok := strings.Cut(src, ",")
+		if ok && strings.SplitN(head, ";", 2)[0] == "data:image/svg+xml" && !strings.HasSuffix(head, ";base64") {
+			if len(data) > imageLimit*3 {
+				return nil, fmt.Errorf("oversized SVG URL")
+			}
+			raw, err := url.PathUnescape(data)
+			if err != nil {
+				return nil, err
+			}
+			return decodeImage(strings.NewReader(raw))
+		}
 		if !ok || !strings.HasSuffix(head, ";base64") {
 			return nil, fmt.Errorf("expected base64 image")
 		}
