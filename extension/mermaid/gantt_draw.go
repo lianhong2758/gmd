@@ -87,6 +87,8 @@ func (c *chart) draw(ctx *gmd.RenderContext, _ Options) (*gmd.Block, error) {
 			col = t.Text
 		}
 		if task.milestone {
+			// Only the marker moves. Dependencies still use the end date.
+			a = (a + z) / 2
 			r := row * .24
 			b.DrawPolygon([]gmd.Point{{X: a - r, Y: mid}, {X: a, Y: mid - r}, {X: a + r, Y: mid}, {X: a, Y: mid + r}}, col)
 		} else {

@@ -164,8 +164,8 @@ func (c *chart) resolve(t *task) error {
 	} else {
 		t.end, err = time.Parse(time.DateOnly, s)
 	}
-	if err != nil || t.end.Before(t.start) || t.end.Equal(t.start) != t.milestone {
-		return fmt.Errorf("expected positive task duration or zero-length milestone")
+	if err != nil || t.end.Before(t.start) || (!t.milestone && t.end.Equal(t.start)) {
+		return fmt.Errorf("expected positive task duration or non-negative milestone duration")
 	}
 	t.visiting = false
 	return nil

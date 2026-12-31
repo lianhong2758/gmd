@@ -4,11 +4,11 @@
 
 Render Markdown to PNG or SVG in pure Go, without a browser or TeX. Supports Chinese text, images, tables, syntax highlighting, LaTeX math and experimental Mermaid diagrams.
 
-[Reference](docs/guide.en.md) · [Sample report](example/report.md) · [Flowcharts](example/flowchart_cases.md) · [More diagrams](example/mermaid_extended.md)
+[Reference](docs/guide.en.md) · [Sample report](example/report.md) · [Flowcharts](example/flowchart_cases.md) · [More diagrams](example/mermaid_extended.md) · [Third-party notices](THIRD_PARTY_LICENSES.md)
 
 ## Quick start
 
-Run these commands from the repository root with Go 1.24 or later.
+Run these commands from the repository root with Go 1.27.3 or later.
 
 ```sh
 go run ./cmd -in example/report.md -out output/report.png

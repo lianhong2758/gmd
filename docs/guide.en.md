@@ -4,7 +4,7 @@
 
 ## Command line
 
-Use Go 1.24 or later. Run these commands from the repository root:
+Use Go 1.27.3 or later. Run these commands from the repository root:
 
 ```powershell
 go run ./cmd
@@ -107,7 +107,7 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 - `erDiagram` supports aliases, attributes, PK/FK/UK, comments and relationships such as `USER ||--o{ ORDER : places`. `mindmap` draws an indented single-root tree.
 - YAML front matter and init directives inside the fence are skipped. Unsupported style properties and unknown shape names trigger `Options.Warn` and allow drawing to continue. Structural errors fall back to code. `Options.Strict` treats warnings as errors. Line-specific diagnostics include the Markdown source position.
 - Start a `mermaid` or `sequence` fence with `sequenceDiagram`. Use `participant A as Client`, `autonumber`, `A->>+B: request`, `B-->>-A: reply`, self calls and `Note over A,B: text`. Nest `alt/else`, `loop`, `opt`, `par/and`, `critical/option` and `break` up to 12 levels deep. Close each with `end`. Fragment markers count as events. Limits are 24 participants and 256 events.
-- Start a `mermaid` or `gantt` fence with `gantt`. Use `title`, `section`, `YYYY-MM-DD` dates, day or week durations, `done`, `active`, `crit` and zero-duration milestones. For example, use `Build :active, dev, 2026-12-01, 1w` followed by `Ship :milestone, after dev, 0d`. Each task needs a start date or an `after` dependency. End dates are exclusive and weekends count. Limit of 256 tasks.
+- Start a `mermaid` or `gantt` fence with `gantt`. Use `title`, `section`, `YYYY-MM-DD` dates, day or week durations, `done`, `active`, `crit` and milestones of zero or positive duration. The diamond marks the midpoint. Dependent tasks start at the end of the milestone. For example, use `Build :active, dev, 2026-12-01, 1w` followed by `Ship :milestone, after dev, 0d`. Each task needs a start date or an `after` dependency. End dates are exclusive and weekends count. Limit of 256 tasks.
 - Start class diagrams with `classDiagram`. Class blocks, inline members such as `Order : +submit()`, inheritance, realization, composition, aggregation, association, dependency and relation labels are supported. Multiplicities share the relationship label. Namespaces are unsupported.
 - Start state diagrams with `stateDiagram-v2` or `stateDiagram`. Use `[*]` for initial and final states, `state "Waiting" as Pending` for aliases, `Pending --> Paid : success` for transitions and `direction LR` for orientation. Composite states are unsupported.
 - Start a pie chart with `pie showData title Orders` and add up to 64 positive values such as `"Completed" : 42` on separate lines. The title and `showData` are optional. Percentages below 10% appear only in the legend.
@@ -126,7 +126,7 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 | [GitHub Alerts](../example/alerts_footnotes.md) | Put `> [!NOTE]` alone on the first line of a quote and follow it with quoted content. Supports NOTE, TIP, IMPORTANT, WARNING and CAUTION. Alerts can nest inside quotes and lists, e.g. `>> [!NOTE]`. |
 | [Footnotes](../example/alerts_footnotes.md) | Reference `[^id]` and define `[^id]: text`. Notes appear at the end in order of first use. Repeated references share a number. PNG and SVG omit backlinks. |
 | Code | The fence language selects the lexer. The renderer tokenizes the whole block before wrapping lines. Missing or unknown languages fall back to plain monospace text. |
-| Math | Use `$...$` or `\(...\)` inline and `$$...$$`, `\[...\]`, or `math` or `latex` fences for display math. The supported subset includes fractions, roots, scripts, sums, integrals, and matrices. TeX packages and custom macros are not supported. |
+| Math | Use `$...$` or `\(...\)` inline and `$$...$$`, `\[...\]`, or `math` or `latex` fences for display math. untie uses the bundled DejaVu Math TeX Gyre font for fractions, roots, conditional probability, matrices and more. Formulas are limited to 4096 characters. External TeX packages are not loaded. |
 | SVG | Glyphs become reusable paths and bitmaps are embedded as PNGs. Viewers do not need the original fonts, but the text cannot be selected or copied directly. |
 
 **Resource access:** Use the CLI only with trusted documents. It accepts local files, Base64 data, and HTTP(S) images. The library makes no HTTP requests by default, but `BaseDir` does not restrict file access. Provide a restricted `Options.ImageLoader` for untrusted input. The default loaders limit each image to 16 MiB and 24 million pixels. Pages are limited to 16,384 pixels wide, 32,767 pixels high, and 48 million pixels in total.

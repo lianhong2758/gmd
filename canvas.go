@@ -77,6 +77,8 @@ func (d *Document) Draw(c Canvas) error {
 
 func (d *Document) drawOp(c Canvas, o *operation) error {
 	switch {
+	case o.path != nil:
+		return o.paintPath(c, image.Rectangle{Max: d.Size()})
 	case o.points != nil:
 		return paintPolygon(c, o.points, o.ink, image.Rectangle{Max: d.Size()})
 	case o.img != nil:

@@ -4,6 +4,7 @@
 *.md
 !/README.md
 !/README.en.md
+!/THIRD_PARTY_LICENSES.md
 !/.agents/skills/*/SKILL.md
 !/example/*.md
 !/example/signal.png

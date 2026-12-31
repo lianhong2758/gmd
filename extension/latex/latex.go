@@ -3,9 +3,16 @@
 package latex
 
 import (
+	"context"
 	"fmt"
 	"strings"
+	"sync"
+	"unicode/utf8"
 
+	"github.com/caelyreth/untie"
+	"github.com/caelyreth/untie/ir"
+	"github.com/caelyreth/untie/render"
+	"github.com/go-fonts/dejavu/dejavumathtexgyre"
 	"github.com/lianhong2758/gmd"
 )
 
@@ -41,27 +48,111 @@ func (e Extension) Render(c *gmd.RenderContext, src string) (*gmd.Block, error) 
 	return e.RenderBlock(c, src)
 }
 
-type box = gmd.Block
+var renderer = sync.OnceValues(func() (*untie.Engine, error) {
+	fonts, err := untie.LoadMathFont(dejavumathtexgyre.TTF)
+	if err != nil {
+		return nil, err
+	}
+	return untie.NewEngine(fonts, untie.Limits{})
+})
 
 func formula(c *gmd.RenderContext, src string, display bool) (*gmd.Block, error) {
+	src = strings.TrimSpace(src)
+	if src == "" || utf8.RuneCountInString(src) > 4096 {
+		return nil, fmt.Errorf("expected 1 to 4096 formula characters")
+	}
+	r, err := renderer()
+	if err != nil {
+		return nil, err
+	}
 	z := c.FontSize
+	mode := untie.Inline
 	if display {
 		z *= 1.24
+		mode = untie.Display
 	}
-	m := texParser{RenderContext: c, input: []rune(strings.TrimSpace(src)), display: display}
-	if len(m.input) > 4096 {
-		m.bad("expression too long")
+	box, err := layoutMath(r, src, mode, untie.Style{Size: float32(z)})
+	if err != nil {
+		return nil, fmt.Errorf("formula %.80q: %w", src, err)
 	}
-	b := m.sequence(z, endInput)
-	if m.problem == nil && b.Width <= 0 {
-		m.bad("empty expression")
+	if len(box.Diagnostics) > 0 {
+		return nil, fmt.Errorf("formula %.80q: %v", src, box.Diagnostics[0])
 	}
-	if m.problem != nil {
-		return nil, fmt.Errorf("formula %.80q: %w", src, m.problem)
-	}
-	out := c.NewBlock(b.Width, b.Height)
-	out.Baseline = b.Baseline
+	bounds := box.Bounds()
+	out := c.NewBlock(float64(bounds.Width), float64(bounds.Height))
+	out.Baseline = -float64(bounds.Y)
 	out.PaddingY = z * .12
-	out.Place(b, 0, 0)
-	return out, nil
+	// Expose the whole formula once on its first glyph in SVG.
+	label := strings.Join(strings.Fields(src), " ")
+	err = render.Walk(box, func(cmd render.Command) error {
+		ink := c.Theme.Math
+		if cmd.Paint.HasExplicit {
+			v := cmd.Paint.Explicit
+			ink = fmt.Sprintf("#%02x%02x%02x", v.R, v.G, v.B)
+		}
+		if cmd.Kind == render.CommandRule {
+			a := cmd.Rect
+			out.DrawRect(gmd.Rect{X: float64(a.X - bounds.X), Y: float64(a.Y - bounds.Y), Width: float64(a.Width), Height: float64(a.Height), Color: ink})
+			return nil
+		}
+		cmd.At.X -= bounds.X
+		cmd.At.Y -= bounds.Y
+		out.DrawPath(cmd.Path.Segments, cmd.At, cmd.Em, ink, label)
+		label = ""
+		return nil
+	})
+	return out, err
+}
+
+func layoutMath(engine *untie.Engine, src string, mode untie.Mode, style untie.Style) (*untie.Box, error) {
+	expr := untie.ParseTeX(src, mode, untie.ParseOptions{})
+	if ds := expr.Diagnostics(); len(ds) > 0 {
+		return nil, ds[0]
+	}
+	// Avoid copying the syntax tree for ordinary formulas.
+	if !strings.Contains(src, "\\hat") && !strings.Contains(src, "\\over") && !strings.Contains(src, "\\boxed") && !strings.Contains(src, "{cases}") {
+		return engine.Layout(expr, style)
+	}
+	f, err := expr.RootSnapshot()
+	if err != nil {
+		return nil, err
+	}
+	ir.Walk(f.Root, func(n ir.Node) bool {
+		switch a := n.(type) {
+		case *ir.Table:
+			if a.Role == ir.TableRoleCases && a.ColumnGap.IsZero() {
+				a.ColumnGap, _ = ir.EmLength(.9)
+			}
+		case *ir.Box:
+			if a.HasBorder && a.Padding == [4]ir.Length{} {
+				v, _ := ir.EmLength(.25)
+				a.Padding = [4]ir.Length{v, v, v, v}
+			}
+		case *ir.Accent:
+			mark, ok := a.Accent.(*ir.Glyph)
+			if !ok {
+				return true
+			}
+			// DejaVu Math uses different vertical bearings for hats and
+			// stretchable arrows. Reserve space before layout so enclosing
+			// fractions, scripts and inline baselines include the mark.
+			var pad float64
+			switch mark.Text {
+			case "^":
+				pad = .17
+			case "→", "←", "↔":
+				if !a.Stretchy {
+					return true
+				}
+				pad = .55
+			default:
+				return true
+			}
+			body := ir.NewBox(a.Body.NodeBase().Span, a.Body)
+			body.Padding[0], _ = ir.EmLength(pad)
+			a.Body = body
+		}
+		return true
+	})
+	return engine.LayoutFormulaContext(context.Background(), f, mode, style)
 }

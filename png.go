@@ -94,7 +94,7 @@ func (s *stripImage) buildIndex() {
 		case o.points != nil:
 			r := polygonBounds(o.points)
 			top, bottom = r.Min.Y, r.Max.Y
-		case o.text != "":
+		case o.path == nil && o.text != "":
 			// Font-wide ink bounds include overhangs above/below the baseline.
 			bounds, err := o.face.f.Bounds(nil, o.face.ppem(), font.HintingNone)
 			if err != nil {

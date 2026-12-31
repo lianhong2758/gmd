@@ -1,8 +1,13 @@
 package gmd
 
-import "image"
+import (
+	"image"
+
+	"github.com/caelyreth/untie/geometry"
+)
 
 type operation struct {
+	path               *geometry.Path
 	points             []Point
 	x, y, w, h, radius float64
 	ink, text          string

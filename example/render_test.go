@@ -94,10 +94,10 @@ func TestRenderMarkdown(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ name, src, want, absent string }{
-		{"prices", "Price $5 and $10, then $x^2$", "Price $5 and $10", "x^2"},
-		{"power", "$2^{10}$", `aria-label="0"`, "$"},
+		{"prices", "Price $5 and $10, then $x^2$", "Price $5 and $10", "$x^2$"},
+		{"power", "$2^{10}$", `aria-label="2^{10}"`, "$"},
 		{"unclosed", "$$\nx\n> $$\n\n# Title", `aria-label="Title"`, "# Title"},
-		{"quote", "> $$\n> x\n>\n> + y\n> $$", `aria-label="x"`, "$$"},
+		{"quote", "> $$\n> x\n>\n> + y\n> $$", `aria-label="x + y"`, "$$"},
 		{"escape", "Cost \\$5 and $y$", "Cost $5", "$y$"},
 		{"diagram", "```mermaid\nflowchart LR\nA-->B\n```", "<polygon", "MERMAID"},
 	} {

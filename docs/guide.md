@@ -4,7 +4,7 @@
 
 ## 命令行
 
-使用 Go 1.24 或更高版本，在项目根目录运行：
+使用 Go 1.27.3 或更高版本，在项目根目录运行：
 
 ```powershell
 go run ./cmd
@@ -108,7 +108,7 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 - `erDiagram` 支持实体、别名、逐行属性、PK/FK/UK、注释及 `USER ||--o{ ORDER : places` 一类的基数关系。`mindmap` 根据缩进绘制单根树，允许不同分支使用相同文字。
 - 跳过 Mermaid 围栏内的 YAML 前置配置与初始化指令。遇到无法应用的样式或未知 `@{shape: ...}` 时通过 `Options.Warn` 提示并保留图形，结构错误回退到代码块。`Options.Strict` 将警告视为错误。带行号的解析错误会同时标明 Markdown 原文位置。
 - 时序图在 `mermaid` 或 `sequence` 围栏中以 `sequenceDiagram` 开头。支持 `participant A as 客户端`、`autonumber`、`A->>+B: 请求`、`B-->>-A: 返回`、自调用和 `Note over A,B: 说明`。支持嵌套的 `alt/else`、`loop`、`opt`、`par/and`、`critical/option` 和 `break`，用 `end` 结束。每图最多 24 个参与者、256 个事件（含片段标记），最多嵌套 12 层。
-- 甘特图在 `mermaid` 或 `gantt` 围栏中以 `gantt` 开头。支持 `title`、`section`、`YYYY-MM-DD` 日期、按天或周计算的工期、`done`、`active`、`crit` 和零工期里程碑。例如 `开发 :active, dev, 2026-12-01, 1w` 和 `上线 :milestone, after dev, 0d`。任务必须写明起始日期或 `after` 依赖，结束日期不含当天，不排除周末。每图最多 256 个任务。
+- 甘特图在 `mermaid` 或 `gantt` 围栏中以 `gantt` 开头。支持 `title`、`section`、`YYYY-MM-DD` 日期、按天或周计算的工期、`done`、`active`、`crit` 和里程碑。里程碑允许零工期或正工期，菱形位于工期中点，后续任务从里程碑结束时开始。例如 `开发 :active, dev, 2026-12-01, 1w` 和 `上线 :milestone, after dev, 0d`。任务必须写明起始日期或 `after` 依赖，结束日期不含当天，不排除周末。每图最多 256 个任务。
 - 类图用 `classDiagram` 声明。支持类成员块、`Order : +submit()`、继承、实现、组合、聚合、关联、依赖和关系标签。多重性合并显示在关系文字中。暂不支持命名空间。
 - 状态图用 `stateDiagram-v2` 或 `stateDiagram` 声明。支持 `[*]` 起止节点、`state "待付款" as Pending`、`Pending --> Paid : 支付成功` 和 `direction LR`，暂不支持复合状态。
 - 饼图用 `pie showData title 订单分布` 声明，每行写一项，如 `"已完成" : 42`。标题和 `showData` 可省略。最多 64 个正数，小于 10% 的扇区只在图例中显示百分比。
@@ -127,7 +127,7 @@ go run ./cmd -in example/diagrams.md -out output/diagrams.svg
 | [GitHub Alerts](../example/alerts_footnotes.md) | 引用首行单独写 `> [!NOTE]`，后续引用行写正文。支持 NOTE、TIP、IMPORTANT、WARNING、CAUTION，可在引用和列表中嵌套，如 `>> [!NOTE]` |
 | [脚注](../example/alerts_footnotes.md) | 用 `[^id]` 引用、`[^id]: 内容` 定义。按首次引用顺序编号，重复引用共享编号，文末列出已引用的脚注。PNG 和 SVG 均不提供回跳链接 |
 | 代码 | 按围栏语言对整个代码块分词，再按宽度折行；未指定或无法识别语言时显示等宽纯文本 |
-| 公式 | 行内用 `$...$` 或 `\(...\)`，独立公式用 `$$...$$`、`\[...\]` 或 `math`、`latex` 围栏。支持分式、根式、上下标、求和、积分、矩阵等，不执行宏包或自定义宏 |
+| 公式 | 行内用 `$...$` 或 `\(...\)`，独立公式用 `$$...$$`、`\[...\]` 或 `math`、`latex` 围栏。使用 untie 和内置 DejaVu Math TeX Gyre 字体排版，支持分式、根式、条件概率、矩阵等。每条公式最多 4096 个字符，不加载外部 TeX 宏包 |
 | SVG | 文字转为可复用的字形路径，位图以 PNG 内嵌。查看端无需原字体，文字不能直接选中复制 |
 
 **资源访问**：命令行允许本地文件、Base64 和 HTTP(S) 图片，只用于可信文档。库默认不发起 HTTP 请求，但 `BaseDir` 不是访问边界。处理不可信输入时，应提供受限的 `Options.ImageLoader`。默认单图上限 16 MiB、2400 万像素；页面宽高分别不超过 16384、32767 像素，总面积不超过 4800 万像素。

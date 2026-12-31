@@ -4,11 +4,11 @@
 
 用纯 Go 把 Markdown 绘制成 PNG 或 SVG，无需浏览器或 TeX。支持中文排版、图片、表格、代码高亮、LaTeX 公式和 Mermaid 图表（实验性）。
 
-[使用指南](docs/guide.md) · [图文报告](example/report.md) · [流程图](example/flowchart_cases.md) · [更多图表](example/mermaid_extended.md)
+[使用指南](docs/guide.md) · [图文报告](example/report.md) · [流程图](example/flowchart_cases.md) · [更多图表](example/mermaid_extended.md) · [第三方许可证汇总](THIRD_PARTY_LICENSES.md)
 
 ## 快速开始
 
-安装 Go 1.24 或更高版本，在项目根目录运行以下命令。
+安装 Go 1.27.3 或更高版本，在项目根目录运行以下命令。
 
 ```sh
 go run ./cmd -in example/report.md -out output/report.png

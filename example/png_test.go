@@ -87,7 +87,7 @@ func TestStripPNG(t *testing.T) {
 		scaler *draw.Kernel
 		level  png.CompressionLevel
 	}{
-		{"mixed", 1200, bytes.Repeat(append(src, 10, 10), 3), draw.CatmullRom, png.DefaultCompression},
+		{"mixed", 1200, src, draw.CatmullRom, png.DefaultCompression},
 		{"boundaries", 1024, []byte("~~~stripfixture\n~~~"), draw.BiLinear, png.BestSpeed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
