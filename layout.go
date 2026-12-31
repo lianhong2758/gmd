@@ -13,13 +13,17 @@ import (
 //
 // 按可用宽度排版子块。递归处理列表和引用前，先扣除当前层的缩进。
 func (l *layout) blocks(parent ast.Node, w float64, depth int) box {
+	return l.blockRange(parent, parent.FirstChild(), nil, w, depth)
+}
+
+func (l *layout) blockRange(parent, first, stop ast.Node, w float64, depth int) box {
 	out := box{w: w}
 	t := l.theme
 	if depth > 64 || w < t.BaseFontSize*2 {
 		l.fail(fmt.Errorf("nesting too deep for page width"))
 		return out
 	}
-	for n := parent.FirstChild(); n != nil && l.err == nil; n = n.NextSibling() {
+	for n := first; n != stop && n != nil && l.err == nil; n = n.NextSibling() {
 		var b box
 		gap := t.BlockGap
 		s := l.body()
@@ -32,8 +36,16 @@ func (l *layout) blocks(parent ast.Node, w float64, depth int) box {
 				gap = t.ParagraphGap
 			}
 			p := l.newFlow(w, s.size*t.BaseLineHeight)
+			switch l.align {
+			case "center":
+				p.align = ext.AlignCenter
+			case "right":
+				p.align = ext.AlignRight
+			}
 			p.inline(n, s)
 			b = p.finish()
+		case *containerMarker:
+			b = l.container(v, w, depth)
 		case *displayNode:
 			gap = t.ParagraphGap
 			p := l.newFlow(w, s.size*t.BaseLineHeight)

@@ -25,8 +25,8 @@ import (
 //
 // Options 配置排版和资源加载。New 会复制选项，但渲染器和文档使用的字体字节必须保持只读。
 type Options struct {
-	// Extensions handle fences, inline spans and display blocks for this renderer only.
-	// 仅为当前渲染器注册围栏、行内和独立块扩展。
+	// Extensions handle fences, inline spans, display blocks and containers for this renderer only.
+	// 仅为当前渲染器注册围栏、行内、独立块及容器扩展。
 	Extensions []Extension
 	Width      int
 	// PNGCompression controls PNG output. Zero uses png.DefaultCompression.
@@ -116,6 +116,13 @@ func New(o Options) (*Renderer, error) {
 			util.Prioritized(hanEmphasis{parser.NewEmphasisParser()}, 499),
 		)),
 	}
+	if len(exts.containers) > 0 {
+		cp := containerParser{exts.containers}
+		opts = append(opts, goldmark.WithParserOptions(
+			parser.WithBlockParsers(util.Prioritized(cp, 145)),
+			parser.WithASTTransformers(util.Prioritized(cp, 900)),
+		))
+	}
 	if len(exts.rules) > 0 {
 		opts = append(opts, goldmark.WithParserOptions(
 			parser.WithInlineParsers(util.Prioritized(exts, 140)),
@@ -133,6 +140,8 @@ func New(o Options) (*Renderer, error) {
 //
 // 每次排版单独管理绘制状态，包括 font.Face 实例。
 type layout struct {
+	theme Theme
+	align string
 	*Renderer
 	src      []byte
 	faces    map[faceKey]font.Face
@@ -170,7 +179,7 @@ func (r *Renderer) Layout(src []byte) (*Document, error) {
 	src = bytes.TrimPrefix(src, []byte{0xef, 0xbb, 0xbf})
 	src = bytes.ReplaceAll(src, []byte("\r\n"), []byte("\n"))
 	l := &layout{
-		Renderer: r, src: src,
+		Renderer: r, src: src, theme: r.theme,
 		faces:    make(map[faceKey]font.Face),
 		images:   make(map[string]image.Image),
 		missing:  make(map[rune]bool),

@@ -55,7 +55,7 @@ The three built-in themes are `white` (pure white with neutral grays), `github` 
 
 ## Extensions and math
 
-**Go migration** — Register `latex.New()` in `Options.Extensions` to enable [math](../extension/latex/). Without it, delimiters follow ordinary Markdown rules and `math` and `latex` fences remain code blocks. The CLI enables LaTeX, Mermaid and ECharts. Each extension can be used independently.
+**Go migration** — Register `latex.New()` in `Options.Extensions` to enable [math](../extension/latex/). Without it, delimiters follow ordinary Markdown rules and `math` and `latex` fences remain code blocks. The CLI enables LaTeX, Mermaid, ECharts and containers. Each extension can be used independently.
 
 | Optional interface | Syntax | Rendering method |
 | --- | --- | --- |
@@ -70,6 +70,10 @@ Custom extensions now need a non-empty `Name() string`, for example `func (Chart
 ### SVG images
 
 `![Status](release.svg =320x)` uses the core image loader without extensions. Local files, Base64 and percent-encoded SVG data URLs work by default. HTTP(S) requires `gmd.LoadImage`. PNG rasterizes at the target size and SVG embeds a reserialized vector image. Use static SVG. Text depends on installed fonts. External and nested images inside SVG are disabled. The input limit is 16 MiB, with a 24 megapixel limit for intrinsic and raster dimensions.
+
+### Custom containers
+
+The CLI supports `:::` blocks for cards, grids, columns, badges and more. Import `github.com/lianhong2758/gmd/extension/container` and register `container.New()` in `Options.Extensions` for Go. Nested Markdown uses the same renderer. See the [examples](../example/container.md) and [syntax and extension API in Chinese](guide.container.md).
 
 ### ECharts
 

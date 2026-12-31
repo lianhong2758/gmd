@@ -127,6 +127,7 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 | √ | Fractions, roots and scripts | ` \frac{a}{b} / \sqrt{x} / x_i^2 ` |
 | √ | Sums, integrals and matrices | ` \sum / \int / \begin{matrix} ` |
 | × | Packages and custom macros | ` \usepackage / \newcommand ` |
+| √ | [Custom containers](docs/guide.container.md) · [Examples](example/container.md) | ` ::: card / grid / row / stat ` |
 | √ | [ECharts static charts](docs/guide.echarts.md) · [Examples](example/echarts.md) | ` echarts ` JSON option |
 | √ | Mermaid flowcharts | ` flowchart TD / graph LR ` |
 | √ | Sequence diagrams | ` sequenceDiagram ` |
@@ -147,7 +148,7 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 [Lists](example/lists.md) · [Alerts and footnotes](example/alerts_footnotes.md) · [Math](example/sample.md) · [Diagrams](example/diagrams.md)
 
 > [!TIP]
-> The CLI enables LaTeX, Mermaid and ECharts by default. In Go, [register the extensions](docs/guide.en.md#extensions-and-math) in `Options.Extensions`.
+> The CLI enables LaTeX, Mermaid, ECharts and containers by default. In Go, [register the extensions](docs/guide.en.md#extensions-and-math) in `Options.Extensions`.
 
 <details>
 <summary>Show Markdown source example</summary>

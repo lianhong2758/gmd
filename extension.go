@@ -8,9 +8,9 @@ import (
 	"strings"
 )
 
-// Extension implements one or more of FenceExtension, InlineExtension and
+// Extension implements one or more of FenceExtension, InlineExtension, ContainerExtension and
 // BlockExtension. New validates capabilities and concurrent layouts may share them.
-// 扩展实现围栏、行内和独立块接口中的一个或多个，New 校验能力，排版可并发调用。
+// 扩展实现围栏、行内、容器和独立块接口中的一个或多个，New 校验能力，排版可并发调用。
 type Extension interface{ Name() string }
 
 // FenceExtension handles named fenced blocks.

@@ -55,7 +55,7 @@ go run ./cmd -in example/report.md -width 850 -theme example/ocean.json -out out
 
 ## 扩展与数学公式
 
-**Go 库迁移提示**　公式解析已移到 [extension/latex](../extension/latex/)。原先的调用方需要在 `Options.Extensions` 注册 `latex.New()`。不注册时，公式分隔符按普通 Markdown 解析，`math` 和 `latex` 围栏按普通代码块绘制。CLI 默认注册 LaTeX、Mermaid 和 ECharts。三者都可以单独使用。
+**Go 库迁移提示**　公式解析已移到 [extension/latex](../extension/latex/)。原先的调用方需要在 `Options.Extensions` 注册 `latex.New()`。不注册时，公式分隔符按普通 Markdown 解析，`math` 和 `latex` 围栏按普通代码块绘制。CLI 默认注册 LaTeX、Mermaid、ECharts 和容器扩展。四者都可以单独使用。
 
 | 可选接口 | 注册语法 | 绘制方法 |
 | --- | --- | --- |
@@ -70,6 +70,10 @@ go run ./cmd -in example/report.md -width 850 -theme example/ocean.json -out out
 ### SVG 插图
 
 `![状态](release.svg =320x)` 直接走主包图片加载器，无需注册扩展。支持本地文件、Base64 和百分号编码的 SVG 数据 URL。网络图片仍需启用 `gmd.LoadImage`。PNG 按目标尺寸绘制，SVG 输出嵌入重新序列化的矢量图。使用静态 SVG，文字字体取决于本机，插图内部不加载外部图片或嵌套图片。输入上限 16 MiB，原始尺寸和栅格化尺寸均限制为 2400 万像素。
+
+### 自定义容器
+
+使用 `:::` 排版卡片、统计数据、分栏和网格。Go 项目导入 `github.com/lianhong2758/gmd/extension/container`，在 `Options.Extensions` 注册 `container.New()`。查看[完整示例](../example/container.md)和[语法及自定义扩展接口](guide.container.md)。
 
 ### ECharts 静态图表
 

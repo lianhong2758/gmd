@@ -52,9 +52,10 @@ type syntaxRule struct {
 }
 
 type extensionRegistry struct {
-	fences   map[string]FenceExtension
-	rules    map[byte][]syntaxRule
-	triggers []byte
+	containers map[string]ContainerExtension
+	fences     map[string]FenceExtension
+	rules      map[byte][]syntaxRule
+	triggers   []byte
 }
 
 func registerExtensions(list []Extension) (extensionRegistry, error) {
@@ -96,7 +97,13 @@ func registerExtensions(list []Extension) (extensionRegistry, error) {
 		f, fok := ext.(FenceExtension)
 		in, iok := ext.(InlineExtension)
 		block, bok := ext.(BlockExtension)
-		if !fok && !iok && !bok {
+		container, cok := ext.(ContainerExtension)
+		if cok {
+			if err := reg.addContainers(container); err != nil {
+				return reg, err
+			}
+		}
+		if !fok && !iok && !bok && !cok {
 			return reg, fmt.Errorf("gmd: unsupported extension %T", ext)
 		}
 		if fok {
