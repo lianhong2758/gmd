@@ -263,5 +263,5 @@ func (l *layout) extended(ext FenceExtension, lang, src string, w float64, start
 	if l.err != nil {
 		return box{}
 	}
-	return l.code(src, lang, w)
+	return l.code(src, lang, w, "")
 }

@@ -36,7 +36,7 @@ func (Extension) Delimiters() []gmd.Delimiter {
 	}
 }
 func (Extension) BlockDelimiters() []gmd.Delimiter {
-	return []gmd.Delimiter{{Open: "$$", Close: "$$"}, {Open: "\\[", Close: "\\]"}}
+	return []gmd.Delimiter{{Open: "$$", Close: "$$"}, {Open: "\\[", Close: "\\]", OwnLine: true}}
 }
 func (Extension) RenderInline(c *gmd.RenderContext, src string) (*gmd.InlineBox, error) {
 	return formula(c, src, false)

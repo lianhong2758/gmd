@@ -18,7 +18,7 @@ func New() gmd.ContainerExtension { return renderer{} }
 func (renderer) Name() string { return "container" }
 
 func (renderer) Containers() []string {
-	return []string{"flex", "masonry", "timeline", "stack", "card", "box", "center", "grid", "row", "col", "hero", "stat", "progress", "badge", "info", "note", "tip", "success", "warning", "danger", "important", "caution"}
+	return []string{"flex", "masonry", "timeline", "stack", "card", "details", "box", "center", "grid", "row", "col", "hero", "stat", "progress", "badge", "info", "note", "tip", "success", "warning", "danger", "important", "caution"}
 }
 
 func vertical(align string, free float64) float64 {

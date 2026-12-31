@@ -18,7 +18,9 @@ import (
 // 分隔符以 ASCII 标点开头，Accept 可根据原文与行内剩余内容拒绝候选结束符。
 type Delimiter struct {
 	Open, Close string
-	Accept      func(body, after string) bool
+	// OwnLine reserves a display pair for lines without surrounding prose.
+	OwnLine bool
+	Accept  func(body, after string) bool
 	// Inline guards borrow read-only slices. A false result abandons this opener.
 	// 行内检查只在调用期间借用只读切片，返回 false 时放弃本次起始符。
 	CanOpen  func(after []byte) bool
@@ -152,6 +154,9 @@ func (reg extensionRegistry) Parse(_ ast.Node, r text.Reader, _ parser.Context) 
 		if !bytes.HasPrefix(line, []byte(rule.Open)) {
 			continue
 		}
+		if rule.OwnLine && r.LineOffset() != 0 {
+			continue
+		}
 		if !rule.display && rule.CanOpen != nil && !rule.CanOpen(line[len(rule.Open):]) {
 			return nil
 		}
@@ -168,6 +173,9 @@ func (reg extensionRegistry) Parse(_ ast.Node, r text.Reader, _ parser.Context) 
 			for i := 0; i < len(line) && i <= remaining; i++ {
 				if bytes.HasPrefix(line[i:], []byte(rule.Close)) {
 					end := i + len(rule.Close)
+					if rule.OwnLine && len(bytes.TrimSpace(line[end:])) > 0 {
+						break lines
+					}
 					if !rule.display && rule.CanClose != nil && !rule.CanClose(line[:i], line[end:]) {
 						break lines
 					}

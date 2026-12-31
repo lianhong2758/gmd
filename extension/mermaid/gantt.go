@@ -15,10 +15,11 @@ type task struct {
 	visiting                                    bool
 }
 type chart struct {
-	title, axis string
-	tasks       []*task
-	ids         map[string]*task
-	first, last time.Time
+	title, axis  string
+	tasks        []*task
+	ids          map[string]*task
+	first, last  time.Time
+	skipWeekends bool
 }
 
 func parseGantt(lines []sourceLine) (*chart, error) {
@@ -47,6 +48,11 @@ func parseGantt(lines []sourceLine) (*chart, error) {
 			if value != "YYYY-MM-DD" {
 				return nil, ln.errorf("only YYYY-MM-DD dates are supported")
 			}
+		case "excludes":
+			if value != "weekends" {
+				return nil, ln.errorf("unsupported excludes %q", value)
+			}
+			c.skipWeekends = true
 		case "axisFormat":
 			switch value {
 			case "%m-%d":
@@ -159,6 +165,16 @@ func (c *chart) resolve(t *task) error {
 		}
 		if strings.HasSuffix(s, "w") {
 			n *= 7
+		}
+		if c.skipWeekends {
+			switch t.start.Weekday() {
+			case time.Saturday:
+				t.start = t.start.AddDate(0, 0, 2)
+			case time.Sunday:
+				t.start = t.start.AddDate(0, 0, 1)
+			}
+			// Count full working weeks, including a weekend crossed by the last day.
+			n += 2 * ((int(t.start.Weekday()) - 1 + n) / 5)
 		}
 		t.end = t.start.AddDate(0, 0, n)
 	} else {

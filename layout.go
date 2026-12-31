@@ -72,9 +72,12 @@ func (l *layout) blockRange(parent, first, stop ast.Node, w float64, depth int) 
 			b.h = 2
 			b.rect(0, 0, w, b.h, 0, t.Rule)
 		case *ast.CodeBlock, *ast.FencedCodeBlock:
-			lang := ""
+			lang, info := "", ""
 			if fence, ok := v.(*ast.FencedCodeBlock); ok {
 				lang = strings.ToLower(string(fence.Language(l.src)))
+				if fence.Info != nil {
+					info = string(fence.Info.Value(l.src))
+				}
 			}
 			var raw strings.Builder
 			for i := 0; i < n.Lines().Len(); i++ {
@@ -88,7 +91,7 @@ func (l *layout) blockRange(parent, first, stop ast.Node, w float64, depth int) 
 				}
 				b = l.extended(handler, lang, raw.String(), w, start)
 			} else {
-				b = l.code(raw.String(), lang, w)
+				b = l.code(raw.String(), lang, w, info)
 			}
 		case *ext.Table:
 			b = l.table(v, w)

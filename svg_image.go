@@ -64,3 +64,23 @@ func (v *svgImage) raster(size image.Point) (*image.RGBA, error) {
 	svg.Render(v.tree, okage.TransformFromScale(float32(size.X)/float32(v.size.X), float32(size.Y)/float32(v.size.Y)), &mut)
 	return pix.AsRGBA(), nil
 }
+
+// SVGFence renders an svg code fence through the same isolated loader as
+// Markdown SVG images. Register it explicitly to opt in to diagram rendering.
+type SVGFence struct{}
+
+func (SVGFence) Name() string        { return "svg" }
+func (SVGFence) Languages() []string { return []string{"svg"} }
+func (SVGFence) Render(c *RenderContext, src string) (*Block, error) {
+	if len(src) > imageLimit {
+		return nil, fmt.Errorf("SVG exceeds 16 MiB")
+	}
+	im, err := decodeSVG([]byte(src))
+	if err != nil {
+		return nil, err
+	}
+	size := im.Bounds().Size()
+	b := c.NewBlock(float64(size.X), float64(size.Y))
+	b.DrawImage(ImageOp{Source: im, Width: b.Width, Height: b.Height})
+	return b, nil
+}

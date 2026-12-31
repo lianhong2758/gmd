@@ -41,6 +41,7 @@ CLI 默认启用。Go 项目按需导入 `github.com/lianhong2758/gmd/extension/
 
 | 名称 | 用途 |
 |---|---|
+| `details` | 静态展开标题和正文 |
 | `card` | 圆角卡片，带边框和内边距 |
 | `box` | 无预设边框或底色，自行指定样式 |
 | `center` | 居中段落、标题、行内图片等 |

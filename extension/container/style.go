@@ -54,7 +54,7 @@ func parse(c *gmd.ContainerContext, n gmd.ContainerNode) (style, error) {
 		s.accent = t.Link
 	case "center":
 		s.align = "center"
-	case "card", "stat":
+	case "card", "details", "stat":
 		s.paddingX, s.paddingY, s.radius, s.stroke = em*.85, em*.7, em*.65, 1
 		s.fill, s.border = t.Background, t.Rule
 		if n.Name == "stat" {

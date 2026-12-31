@@ -133,6 +133,10 @@ func (d *graphLayout) layout(ctx *gmd.RenderContext) {
 		widths[i] += float64(len(row)-1) * d.NodeGap
 		d.breadth = max(d.breadth, widths[i])
 	}
+	if d.tree {
+		d.layoutTree()
+		return
+	}
 	d.breadth += 2 * pad
 	margin := 8.
 	for _, e := range d.edges {
@@ -161,10 +165,7 @@ func (d *graphLayout) layout(ctx *gmd.RenderContext) {
 		d.length += depths[i] + d.gap
 	}
 	d.length += margin - d.gap
-	if d.tree {
-		d.layoutTree()
-	}
-	if !d.tree && len(d.edges) > 0 {
+	if len(d.edges) > 0 {
 		d.routeRows(rows)
 	}
 	d.side = d.breadth

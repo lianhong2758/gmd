@@ -217,10 +217,14 @@ func (c *chart) cartesian(index int, ids []int, top float64) error {
 		return fmt.Errorf("too many categories")
 	}
 	p := plot{chart: c, horizontal: horizontal, cat: scale{axis: x, n: len(x.Data)}, val: scale{axis: y}}
+	// Share the category coordinates, keeping independent ranges for a second Y axis.
+	secondary := -1
+	var right scale
 	data := make([][]sample, len(ids))
 	// Positive and negative stacks grow independently from zero.
 	type stackKey struct {
 		kind, name string
+		axis       int
 		negative   bool
 		at         float64
 	}
@@ -229,8 +233,31 @@ func (c *chart) cartesian(index int, ids []int, top float64) error {
 	var bw, bmax, gap, cgap length
 	for j, id := range ids {
 		r := c.Series[id]
-		if r.XAxisIndex != s.XAxisIndex || r.YAxisIndex != s.YAxisIndex {
-			return fmt.Errorf("only one axis pair per grid supported")
+		if r.XAxisIndex != s.XAxisIndex {
+			return fmt.Errorf("multiple X axes unsupported")
+		}
+		values := &p.val
+		if r.YAxisIndex != s.YAxisIndex {
+			if horizontal || secondary >= 0 && secondary != r.YAxisIndex {
+				return fmt.Errorf("expected up to two value Y axes")
+			}
+			if secondary < 0 {
+				secondary = r.YAxisIndex
+				right.axis = c.YAxis[secondary]
+				if right.Type != "" && right.Type != "value" || len(right.Data) > 0 {
+					return fmt.Errorf("second Y axis must be numeric")
+				}
+				if right.Position == "" {
+					right.Position = "right"
+					if p.val.Position == "right" {
+						right.Position = "left"
+					}
+				}
+				if right.SplitLine.Show == nil {
+					right.SplitLine.Show = new(bool)
+				}
+			}
+			values = &right
 		}
 		if r.Type == "heatmap" {
 			return fmt.Errorf("heatmap requires a separate grid")
@@ -288,12 +315,12 @@ func (c *chart) cartesian(index int, ids []int, top float64) error {
 			}
 			base := 0.
 			if r.Stack != "" {
-				key := stackKey{r.Type, r.Stack, f < 0, a}
+				key := stackKey{r.Type, r.Stack, r.YAxisIndex, f < 0, a}
 				base = sums[key]
 				sums[key] += f
 			}
 			p.cat.include(a)
-			p.val.include(base + f)
+			values.include(base + f)
 			data[j] = append(data[j], sample{a, base, base + f, false})
 		}
 	}
@@ -309,6 +336,12 @@ func (c *chart) cartesian(index int, ids []int, top float64) error {
 	}
 	if err := p.layout(index, top); err != nil {
 		return err
+	}
+	if secondary >= 0 {
+		if err := right.finish(); err != nil {
+			return err
+		}
+		p.ticks(right, true)
 	}
 	p.ticks(p.val, !horizontal)
 	p.ticks(p.cat, horizontal)
@@ -331,7 +364,11 @@ func (c *chart) cartesian(index int, ids []int, top float64) error {
 			}
 			slot := slices.Index(slots, barKey(id, r))
 			offset := (float64(slot) - (n-1)/2) * width * (1 + ratio)
-			p.drawSeries(id, r, data[j], width, offset)
+			target := p
+			if r.YAxisIndex == secondary {
+				target.val = right
+			}
+			target.drawSeries(id, r, data[j], width, offset)
 		}
 	}
 	return nil

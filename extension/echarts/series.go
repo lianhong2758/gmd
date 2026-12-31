@@ -107,7 +107,10 @@ func (p plot) drawSeries(id int, s series, data []sample, width, offset float64)
 			}
 		} else if shown(s.ShowSymbol, true) && s.Symbol != "none" {
 			size := cmpSize(s.SymbolSize, 8)
-			if s.Symbol == "rect" {
+			if s.Symbol == "diamond" {
+				r := size * .7
+				p.DrawPolygon([]gmd.Point{{X: b.X, Y: b.Y - r}, {X: b.X + r, Y: b.Y}, {X: b.X, Y: b.Y + r}, {X: b.X - r, Y: b.Y}}, ink)
+			} else if s.Symbol == "rect" {
 				p.rect(b.X-size/2, b.Y-size/2, size, size, 0, ink)
 			} else {
 				p.DrawEllipse(gmd.Rect{X: b.X - size/2, Y: b.Y - size/2, Width: size, Height: size, Color: ink})

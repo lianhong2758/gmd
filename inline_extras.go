@@ -39,15 +39,15 @@ func (n *extraSpan) Dump(src []byte, level int) {
 }
 
 // Use the delimiter stack for highlights so emphasis and links can nest.
-type markProcessor struct{}
+type markProcessor struct{ marker byte }
 
-func (markProcessor) IsDelimiter(b byte) bool                   { return b == '=' }
+func (m markProcessor) IsDelimiter(b byte) bool                 { return b == m.marker }
 func (markProcessor) CanOpenCloser(a, b *parser.Delimiter) bool { return a.Char == b.Char }
-func (markProcessor) OnMatch(int) ast.Node                      { return &extraSpan{marker: '='} }
+func (m markProcessor) OnMatch(int) ast.Node                    { return &extraSpan{marker: m.marker} }
 
 type inlineExtras struct{ strike parser.InlineParser }
 
-func (inlineExtras) Trigger() []byte { return []byte{':', '=', '^', '~'} }
+func (inlineExtras) Trigger() []byte { return []byte{':', '=', '+', '^', '~'} }
 func (p inlineExtras) Parse(parent ast.Node, r text.Reader, pc parser.Context) ast.Node {
 	line, seg := r.PeekLine()
 	marker := line[0]
@@ -61,11 +61,11 @@ func (p inlineExtras) Parse(parent ast.Node, r text.Reader, pc parser.Context) a
 			}
 		}
 		return nil
-	case '=':
-		if len(line) < 2 || line[1] != '=' || r.PrecendingCharacter() == '=' {
+	case '=', '+':
+		if len(line) < 2 || line[1] != marker || r.PrecendingCharacter() == rune(marker) {
 			return nil
 		}
-		d := parser.ScanDelimiter(line, r.PrecendingCharacter(), 2, markProcessor{})
+		d := parser.ScanDelimiter(line, r.PrecendingCharacter(), 2, markProcessor{marker})
 		if d == nil || d.OriginalLength != 2 {
 			return nil
 		}

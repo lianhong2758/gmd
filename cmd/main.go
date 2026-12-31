@@ -51,7 +51,7 @@ func run(args []string) error {
 		return fmt.Errorf("主题配置无效: %w", err)
 	}
 	o := gmd.Options{
-		Extensions: []gmd.Extension{latex.New(), mermaid.New(), echarts.New(), container.New()},
+		Extensions: []gmd.Extension{latex.New(), mermaid.New(), echarts.New(), container.New(), gmd.SVGFence{}},
 		Width:      *width, Theme: &t, FontIndex: *fi, MonoFontIndex: *mi,
 		ImageLoader: gmd.LoadImage,
 		Warn:        func(err error) { fmt.Fprintln(os.Stderr, "警告:", err) },

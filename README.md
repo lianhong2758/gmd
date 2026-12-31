@@ -42,6 +42,7 @@ go run ./cmd -in example/report.md -out output/report.svg -theme github -width 8
 | √ | Unicode 表情（需字体支持） | ` 😀 ` |
 | √ | 表情短码 | ` :smile: ` |
 | √ | 高亮标记 | ` ==text== ` |
+| √ | 下划线 | ` ++text++ ` |
 | × | 下划线 | ` <u>text</u> ` |
 | √ | 正文上标、下标 | ` x^2^ / H~2~O ` |
 | × | 键盘按键样式 | ` <kbd>Ctrl</kbd> ` |
@@ -69,7 +70,7 @@ go run ./cmd -in example/report.md -out output/report.svg -theme github -width 8
 | √ | 缩进代码块 | ` ␠␠␠␠code ` |
 | √ | 围栏代码块 | ```` ``` / ~~~ ```` |
 | √ | 指定语言高亮 | ```` ```go / ```python ```` |
-| × | 代码行号、指定行高亮 | ` {linenos=true hl_lines=[2]} ` |
+| √ | 代码行号、指定行高亮 | ` go {2,5-6} showLineNumbers ` |
 
 </details>
 
@@ -85,6 +86,7 @@ go run ./cmd -in example/report.md -out output/report.svg -theme github -width 8
 | √ | 行内图片 | ` ![alt](image.png) ` |
 | √ | 引用式图片 | ` ![alt][id] ↵ ↵ [id]: image.png ` |
 | √ | 本地位图 | ` PNG / JPEG / GIF (frame 1) / WebP ` |
+| √ | SVG 围栏绘图 | ` svg ` · ` gmd.SVGFence{} ` |
 | √ | SVG 矢量插图 | ` ![Build](release.svg =320x) ` |
 | √ | 网络图片（库需配置加载器） | ` ![alt](https://example.org/a.png) ` |
 | √ | 内嵌图片 | ` ![alt](data:image/png;base64,...) ` |

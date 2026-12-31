@@ -155,7 +155,10 @@ func (p *flow) inline(parent ast.Node, base style) {
 		s := base
 		switch v := n.(type) {
 		case *extraSpan:
-			if v.marker == '=' {
+			if v.marker == '+' {
+				s.link = true
+				p.inline(v, s)
+			} else if v.marker == '=' {
 				s.mark = highlightFill(p.theme.Background)
 				p.inline(v, s)
 			} else {
@@ -168,7 +171,7 @@ func (p *flow) inline(parent ast.Node, base style) {
 			}
 		case *ast.Text:
 			var reserve float64
-			if next, ok := v.NextSibling().(*extraSpan); ok && next.marker != '=' && !v.SoftLineBreak() && !v.HardLineBreak() {
+			if next, ok := v.NextSibling().(*extraSpan); ok && (next.marker == '~' || next.marker == '^') && !v.SoftLineBreak() && !v.HardLineBreak() {
 				small := s
 				small.size *= scriptScale
 				reserve = p.textBox(unescape(next.body), small).w

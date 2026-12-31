@@ -35,16 +35,16 @@ CLI 默认启用。Go 项目导入 `github.com/lianhong2758/gmd/extension/echart
 | △ | 轴范围与位置 | 数值轴 min / max 仅数字，splitNumber 为建议分段数。分类轴 boundaryGap 用布尔值，柱图需要留白。position 可切换 top / bottom 或 left / right |
 | △ | `axisLabel` | show、color、fontSize、formatter 中的 {value}，密集刻度自动抽取 |
 | △ | `axisLine / axisTick / splitLine` | show、lineStyle.color、lineStyle.width |
-| √ | `series` | 单对象或数组。用 xAxisIndex、yAxisIndex 选轴，索引从 0 开始。每个 grid 限一对轴，不同 grid 独立缩放 |
+| √ | `series` | 单对象或数组。用 xAxisIndex、yAxisIndex 选轴，索引从 0 开始。每个 grid 可共用一个 X 轴和最多两个数值 Y 轴，不同 grid 独立缩放 |
 | √ | `series.data` | 分类图可用数字、null、"-" 和含 value 的对象。数值坐标用 [x,y]，分类坐标用数字索引 |
 | △ | `series.label` | show、color、fontSize、formatter。直角坐标用 top / bottom / left / right / inside，饼图用 outside / inside / center。数据项可覆盖。模板支持 {a} 系列、{b} 名称、{c} 单值和饼图 {d} 百分比 |
 | △ | `itemStyle` | 柱和点支持 color、opacity，柱支持单数值 borderRadius。透明度按背景色混合，重叠区域没有真实 alpha 合成 |
 | √ | [bar](https://echarts.apache.org/zh/option.html#series-bar) | 竖柱、横条、分组、同名 stack 正负分开堆叠。把分类轴放到 yAxis 即为横向 |
 | △ | `barWidth / barMaxWidth / barGap / barCategoryGap` | 同一 grid 共用最后指定的宽度及间距。间距推荐百分比。showBackground、backgroundStyle.color / borderRadius 支持背景条 |
 | △ | [line](https://echarts.apache.org/zh/option.html#series-line) | 与柱图混合、stack、connectNulls、showSymbol、lineStyle.color / width、areaStyle.color / opacity。smooth 为布尔值，使用分段插值近似曲线 |
-| △ | [scatter](https://echarts.apache.org/zh/option.html#series-scatter) | 与折线共用 symbol 和数值 symbolSize，支持 circle、rect、none。成对数据的 {c} 取数值方向的分量 |
+| △ | [scatter](https://echarts.apache.org/zh/option.html#series-scatter) | 与折线共用 symbol 和数值 symbolSize，支持 circle、rect、diamond、none。成对数据的 {c} 取数值方向的分量 |
 | △ | [pie](https://echarts.apache.org/zh/option.html#series-pie) | 非负数据且总和大于零。radius 为数字、百分比或内外半径数组。支持 center、startAngle、clockwise、数据项 name / value / itemStyle.color。扇区多时可关闭标签 |
-| △ | [radar](https://echarts.apache.org/zh/option.html#series-radar) | 一个多边形 radar，center、radius，3–64 个 indicator，每项指定 name 和 max，可设 min。数据项 value 数组与指标一一对应。支持线色、线宽与面积填充 |
+| △ | [radar](https://echarts.apache.org/zh/option.html#series-radar) | 一个多边形 radar，center、radius，3–64 个 indicator，每项指定 name 和 max，可设 min。数据项 value 数组与指标一一对应。支持线色、线宽与系列或数据项的 areaStyle 填充 |
 | △ | [gauge](https://echarts.apache.org/zh/option.html#series-gauge) | 单指针，min、max、splitNumber、startAngle、endAngle、center、radius、detail.show / formatter / color / fontSize。用 {value} 显示读数 |
 | △ | [heatmap](https://echarts.apache.org/zh/option.html#series-heatmap) | 独立 grid，双分类轴，[列索引,行索引,数值]。连续 visualMap 支持 min、max、show、inRange.color。可显示单元格标签 |
 
@@ -55,7 +55,7 @@ CLI 默认启用。Go 项目导入 `github.com/lianhong2758/gmd/extension/echart
 | × | tooltip、animation | 静态输出没有悬停或时间轴，接受这两个顶层字段并忽略 |
 | × | toolbox、dataZoom、brush、axisPointer、emphasis、select、事件与 JS 回调 | 需要交互状态或脚本执行环境 |
 | × | dataset、encode、transform、dimensions | 未实现数据转换管线，先把数据写入 series.data |
-| × | 同 grid 多轴、time / log 轴、polar、calendar、parallel、matrix、geo | 需要独立的刻度、投影及布局实现 |
+| × | 同 grid 多 X 轴或超过两个 Y 轴、time / log 轴、polar、calendar、parallel、matrix、geo | 需要独立的刻度、投影及布局实现 |
 | × | map、lines、graph、tree、treemap、sunburst、sankey、chord | 尚缺地理数据与关系、层级布局 |
 | × | candlestick、boxplot、funnel、pictorialBar、themeRiver、effectScatter、custom | 尚缺专用图形或自定义渲染能力 |
 | × | markPoint、markLine、markArea、graphic、rich、渐变、阴影、图片符号 | 尚缺标注布局及对应绘制样式 |

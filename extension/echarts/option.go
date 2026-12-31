@@ -105,6 +105,7 @@ type legend struct {
 }
 
 type datum struct {
+	AreaStyle *style
 	Name      string
 	Value     any
 	ItemStyle style

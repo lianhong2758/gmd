@@ -16,6 +16,9 @@ func (d *graphLayout) at(cross, along float64) point {
 }
 
 func (d *graphLayout) draw(ctx *gmd.RenderContext) *gmd.Block {
+	if d.tree {
+		return d.drawTree(ctx)
+	}
 	b := ctx.NewBlock(d.axes(d.breadth, d.length))
 	t := ctx.Theme
 	type caption struct {

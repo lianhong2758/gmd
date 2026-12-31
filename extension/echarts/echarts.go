@@ -71,6 +71,7 @@ func (c *chart) left(v any, w, def float64) (float64, error) {
 func (c *chart) header() (float64, error) {
 	t := c.Title
 	y := 12.
+	var titleLeft, titleRight float64 = c.Width, 0
 	if shown(t.Show, true) {
 		y = t.Top.of(c.Height, y)
 		for i, s := range []string{t.Text, t.Subtext} {
@@ -84,6 +85,8 @@ func (c *chart) header() (float64, error) {
 			if e != nil {
 				return 0, e
 			}
+			titleLeft = min(titleLeft, x)
+			titleRight = max(titleRight, x+w)
 			c.text(x, y+size*.7, s, size, cmp.Or(st.Color, []string{c.fg, c.muted}[i]), 0)
 			y += size * 1.5
 		}
@@ -128,6 +131,9 @@ func (c *chart) header() (float64, error) {
 		x, e := c.left(l.Left, total, (c.Width-total)/2)
 		if e != nil {
 			return 0, e
+		}
+		if x < titleRight+8 && x+total > titleLeft-8 && top+size > t.Top.of(c.Height, 12) {
+			top = max(top, y+2)
 		}
 		for i, w := range widths {
 			name := names[i]
@@ -177,7 +183,7 @@ func (renderer) Render(ctx *gmd.RenderContext, src string) (*gmd.Block, error) {
 	groups := make([][]int, len(o.Grid))
 	count := 0
 	for i, s := range o.Series {
-		if s.Symbol != "" && s.Symbol != "circle" && s.Symbol != "rect" && s.Symbol != "none" {
+		if s.Symbol != "" && s.Symbol != "circle" && s.Symbol != "rect" && s.Symbol != "none" && s.Symbol != "diamond" {
 			return nil, fmt.Errorf("series[%d]: unsupported symbol %q", i, s.Symbol)
 		}
 		if s.Type != "bar" && s.Type != "line" && s.Stack != "" {

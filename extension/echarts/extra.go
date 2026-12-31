@@ -65,7 +65,7 @@ func (c *chart) radarPlot(s series, top float64, frame bool) error {
 			pts[i] = at(angle(i), r*min(1, max(0, (v-k.Min)/(k.Max-k.Min))))
 		}
 		ink := cmp.Or(d.ItemStyle.Color, s.ItemStyle.Color, c.ink(j))
-		if st := s.AreaStyle; st != nil {
+		if st := cmp.Or(d.AreaStyle, s.AreaStyle); st != nil {
 			c.DrawPolygon(pts, blend(cmp.Or(st.Color, ink), c.bg, st.Opacity, .22))
 		}
 		for i, v := range pts {

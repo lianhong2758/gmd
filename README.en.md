@@ -42,6 +42,7 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 | √ | Unicode emoji (font required) | ` 😀 ` |
 | √ | Emoji shortcodes | ` :smile: ` |
 | √ | Marked text | ` ==text== ` |
+| √ | Underline | ` ++text++ ` |
 | × | Underline | ` <u>text</u> ` |
 | √ | Superscript and subscript outside math | ` x^2^ / H~2~O ` |
 | × | Keyboard keys | ` <kbd>Ctrl</kbd> ` |
@@ -69,7 +70,7 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 | √ | Indented code | ` ␠␠␠␠code ` |
 | √ | Fenced code | ```` ``` / ~~~ ```` |
 | √ | Syntax highlighting | ```` ```go / ```python ```` |
-| × | Line numbers and highlighted lines | ` {linenos=true hl_lines=[2]} ` |
+| √ | Line numbers and highlighted lines | ` go {2,5-6} showLineNumbers ` |
 
 </details>
 
@@ -85,6 +86,7 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 | √ | Inline images | ` ![alt](image.png) ` |
 | √ | Reference images | ` ![alt][id] ↵ ↵ [id]: image.png ` |
 | √ | Local images | ` PNG / JPEG / GIF (frame 1) / WebP ` |
+| √ | SVG code fence | ` svg ` · ` gmd.SVGFence{} ` |
 | √ | SVG images | ` ![Build](release.svg =320x) ` |
 | √ | Remote images (library requires a loader) | ` ![alt](https://example.org/a.png) ` |
 | √ | Data URLs | ` ![alt](data:image/png;base64,...) ` |
