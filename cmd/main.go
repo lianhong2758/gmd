@@ -13,6 +13,7 @@ import (
 
 	"github.com/lianhong2758/gmd"
 	"github.com/lianhong2758/gmd/example"
+	"github.com/lianhong2758/gmd/extension/echarts"
 	"github.com/lianhong2758/gmd/extension/latex"
 	"github.com/lianhong2758/gmd/extension/mermaid"
 	markfont "github.com/lianhong2758/gmd/font"
@@ -49,7 +50,7 @@ func run(args []string) error {
 		return fmt.Errorf("主题配置无效: %w", err)
 	}
 	o := gmd.Options{
-		Extensions: []gmd.Extension{latex.New(), mermaid.New()},
+		Extensions: []gmd.Extension{latex.New(), mermaid.New(), echarts.New()},
 		Width:      *width, Theme: &t, FontIndex: *fi, MonoFontIndex: *mi,
 		ImageLoader: gmd.LoadImage,
 		Warn:        func(err error) { fmt.Fprintln(os.Stderr, "警告:", err) },

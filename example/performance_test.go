@@ -2,6 +2,7 @@ package example_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/lianhong2758/gmd"
+	"github.com/lianhong2758/gmd/extension/echarts"
 	markfont "github.com/lianhong2758/gmd/font"
 )
 
@@ -52,8 +54,11 @@ func writeStressReports(t *testing.T, width, rounds int, off, on stressResult) {
 		theme.Text, theme.Background = "#172f49", "#ffffff"
 		theme.TableHeader, theme.TableStripe, theme.TableBorder = "#dcebf8", "#f3f7fb", "#e1eaf2"
 		theme.HeadingScale[1] = 1.85
-		md, chart := stressMarkdown(width, rounds, off, on, zh)
-		r, err := gmd.New(gmd.Options{Width: 1024, Font: body, Theme: &theme, Strict: true, Extensions: []gmd.Extension{chart}})
+		md, err := stressMarkdown(width, rounds, off, on, zh)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := gmd.New(gmd.Options{Width: 1024, Font: body, Theme: &theme, Strict: true, Extensions: []gmd.Extension{echarts.New()}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,7 +87,7 @@ func writeStressReports(t *testing.T, width, rounds int, off, on stressResult) {
 	}
 }
 
-func stressMarkdown(width, rounds int, a, b stressResult, zh bool) (string, comparisonChart) {
+func stressMarkdown(width, rounds int, a, b stressResult, zh bool) (string, error) {
 	tr := func(cn, en string) string {
 		if zh {
 			return cn
@@ -90,10 +95,10 @@ func stressMarkdown(width, rounds int, a, b stressResult, zh bool) (string, comp
 		return en
 	}
 	var table, doc strings.Builder
-	chart := comparisonChart{
-		title: tr("实测值对比（各指标独立刻度）", "Measured values (scale per metric)"),
-		off:   tr("关闭扩展", "Extensions off"), on: "LaTeX + Mermaid",
-	}
+	type option = map[string]any
+	names := [2]string{tr("关闭扩展", "Extensions off"), "LaTeX + Mermaid"}
+	colors := [2]string{"#2064bb", "#087b72"}
+	var grids, xAxes, yAxes, series []option
 	fmt.Fprintf(&table, "| %s | %s | LaTeX + Mermaid | %s |\n|:---|---:|---:|---:|\n", tr("性能指标", "Metric"), tr("关闭扩展", "Extensions off"), tr("变化", "Change"))
 	row := func(label, x, y, delta string) { fmt.Fprintf(&table, "| %s | %s | %s | %s |\n", label, x, y, delta) }
 	metric := func(label, format string, x, y float64, plot bool) {
@@ -104,7 +109,30 @@ func stressMarkdown(width, rounds int, a, b stressResult, zh bool) (string, comp
 		}
 		values := [2]string{fmt.Sprintf(format, x), fmt.Sprintf(format, y)}
 		if plot {
-			chart.rows = append(chart.rows, comparisonRow{label, [2]float64{x, y}, values})
+			// Every pair starts at zero and shares a scale for this metric only.
+			i := len(grids)
+			grids = append(grids, option{"top": 80 + i*72, "height": 64, "left": 205, "right": 174})
+			xAxes = append(xAxes, option{
+				"gridIndex": i, "type": "value", "show": false, "min": 0, "max": max(1., x, y),
+			})
+			yAxes = append(yAxes, option{
+				"gridIndex": i, "type": "category", "data": []string{label},
+				"axisLine": option{"show": false}, "axisTick": option{"show": false},
+				"axisLabel": option{"fontSize": 17, "color": "#172f49"},
+			})
+			for j, value := range [2]float64{x, y} {
+				series = append(series, option{
+					"type": "bar", "name": names[j], "data": []float64{value},
+					"xAxisIndex": i, "yAxisIndex": i,
+					"barWidth": 19, "barGap": "35%", "showBackground": true,
+					"backgroundStyle": option{"color": "#e2ebf5", "borderRadius": 5},
+					"itemStyle":       option{"color": colors[j], "borderRadius": 5},
+					"label": option{
+						"show": true, "position": "right", "formatter": values[j],
+						"fontSize": 16, "color": "#172f49",
+					},
+				})
+			}
 		}
 		row(label, values[0], values[1], delta)
 	}
@@ -131,69 +159,20 @@ func stressMarkdown(width, rounds int, a, b stressResult, zh bool) (string, comp
 	fmt.Fprintf(&doc, "## %s\n\n", tr("Markdown 渲染压力测试", "Markdown rendering benchmark"))
 	fmt.Fprintf(&doc, "%s/%s · %s · stress.md · ", runtime.GOOS, runtime.GOARCH, runtime.Version())
 	fmt.Fprintf(&doc, tr("每组预热 1 次，计时 %d 次", "1 warm-up + %d timed renders per run"), rounds)
-	doc.WriteString("\n\n~~~comparison\n~~~\n\n")
+	config, err := json.Marshal(option{
+		"backgroundColor": "#f4f8fd",
+		"title": option{
+			"text": tr("实测值对比", "Measured values"), "left": 24, "top": 18,
+			"subtext": tr("每项指标独立刻度，仅比较同组条形长度", "Each metric has its own scale. Compare bars within a pair."),
+		},
+		"legend": option{"left": "right", "top": 28, "textStyle": option{"fontSize": 16}},
+		"grid":   grids, "xAxis": xAxes, "yAxis": yAxes, "series": series,
+	})
+	if err != nil {
+		return "", err
+	}
+	fmt.Fprintf(&doc, "\n\n~~~echarts\n%s\n~~~\n\n", config)
 	doc.WriteString(table.String())
 	doc.WriteString(tr("\n仅测排版与位图绘制，不含编码和写盘。CPU 单核为 100%，内存每 2 ms 采样一次。", "\nLayout and rasterization only. One CPU core = 100%. Memory sampled every 2 ms."))
-	return doc.String(), chart
-}
-
-type comparisonRow struct {
-	label  string
-	raw    [2]float64
-	values [2]string
-}
-type comparisonChart struct {
-	title, off, on string
-	rows           []comparisonRow
-}
-
-func (comparisonChart) Name() string        { return "comparison" }
-func (comparisonChart) Languages() []string { return []string{"comparison"} }
-func (c comparisonChart) Render(ctx *gmd.RenderContext, _ string) (*gmd.Block, error) {
-	const blue, teal = "#2064bb", "#087b72"
-	const rowHeight = 68
-	w := ctx.Width
-	h := float64(len(c.rows))*rowHeight + 82
-	b := ctx.NewBlock(w, h)
-	rect := func(x, y, width, height, r float64, color string) {
-		b.DrawRect(gmd.Rect{X: x, Y: y, Width: width, Height: height, Radius: r, Color: color})
-	}
-	rect(0, 0, w, h, 14, "#f1f6fc")
-	b.DrawText(24, 18, c.title, 22, ctx.Theme.Text)
-	x := w - 24
-	for i, label := range []string{c.on, c.off} {
-		color := []string{teal, blue}[i]
-		tw, _ := ctx.MeasureText(label, 18)
-		x -= tw
-		b.DrawText(x, 21, label, 18, color)
-		rect(x-21, 27, 12, 12, 6, color)
-		x -= 48
-	}
-	rect(24, 60, w-48, 1, 0, "#d8e4ef")
-	var left, right float64
-	for _, row := range c.rows {
-		tw, _ := ctx.MeasureText(row.label, 19)
-		left = max(left, tw+56)
-		for _, value := range row.values {
-			tw, _ = ctx.MeasureText(value, 18)
-			right = max(right, tw+48)
-		}
-	}
-	span := w - left - right
-	for i, row := range c.rows {
-		y := 72 + rowHeight*float64(i)
-		b.DrawText(24, y+13, row.label, 19, ctx.Theme.Text)
-		// Each pair shares a zero baseline and its own scale.
-		limit := max(row.raw[0], row.raw[1])
-		for j, ink := range []string{blue, teal} {
-			top := y + 26*float64(j)
-			rect(left, top+5, span, 14, 7, "#dfe9f3")
-			if row.raw[j] > 0 {
-				rect(left, top+5, span*row.raw[j]/limit, 14, 7, ink)
-			}
-			tw, _ := ctx.MeasureText(row.values[j], 18)
-			b.DrawText(w-24-tw, top, row.values[j], 18, ink)
-		}
-	}
-	return b, nil
+	return doc.String(), nil
 }

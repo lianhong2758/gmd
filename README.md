@@ -127,6 +127,7 @@ go run ./cmd -in example/report.md -out output/report.svg -theme github -width 8
 | √ | 分式、根式、上下标 | ` \frac{a}{b} / \sqrt{x} / x_i^2 ` |
 | √ | 求和、积分、矩阵 | ` \sum / \int / \begin{matrix} ` |
 | × | 加载宏包、自定义宏 | ` \usepackage / \newcommand ` |
+| √ | [ECharts 静态图表](docs/guide.echarts.md) · [七类示例](example/echarts.md) | ` echarts ` JSON 配置 |
 | √ | Mermaid 流程图 | ` flowchart TD / graph LR ` |
 | √ | 时序图 | ` sequenceDiagram ` |
 | √ | 类图 | ` classDiagram ` |
@@ -146,7 +147,7 @@ go run ./cmd -in example/report.md -out output/report.svg -theme github -width 8
 [列表](example/lists.md) · [提示块与脚注](example/alerts_footnotes.md) · [公式](example/sample.md) · [图表](example/diagrams.md)
 
 > [!TIP]
-> 命令行已启用 LaTeX 和 Mermaid。用 Go 绘制公式或图表时，请在 `Options.Extensions` 中[注册对应扩展](docs/guide.md#扩展与数学公式)。
+> 命令行已启用 LaTeX、Mermaid 和 ECharts。用 Go 绘制公式或图表时，请在 `Options.Extensions` 中[注册对应扩展](docs/guide.md#扩展与数学公式)。
 
 </details>
 

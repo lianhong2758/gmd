@@ -127,6 +127,7 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 | √ | Fractions, roots and scripts | ` \frac{a}{b} / \sqrt{x} / x_i^2 ` |
 | √ | Sums, integrals and matrices | ` \sum / \int / \begin{matrix} ` |
 | × | Packages and custom macros | ` \usepackage / \newcommand ` |
+| √ | [ECharts static charts](docs/guide.echarts.md) · [Examples](example/echarts.md) | ` echarts ` JSON option |
 | √ | Mermaid flowcharts | ` flowchart TD / graph LR ` |
 | √ | Sequence diagrams | ` sequenceDiagram ` |
 | √ | Class diagrams | ` classDiagram ` |
@@ -146,7 +147,7 @@ Choose `white` (default), `github`, `vscode` or a [custom theme](example/ocean.j
 [Lists](example/lists.md) · [Alerts and footnotes](example/alerts_footnotes.md) · [Math](example/sample.md) · [Diagrams](example/diagrams.md)
 
 > [!TIP]
-> The CLI enables LaTeX and Mermaid by default. In Go, [register the extensions](docs/guide.en.md#extensions-and-math) in `Options.Extensions`.
+> The CLI enables LaTeX, Mermaid and ECharts by default. In Go, [register the extensions](docs/guide.en.md#extensions-and-math) in `Options.Extensions`.
 
 <details>
 <summary>Show Markdown source example</summary>
@@ -212,6 +213,8 @@ func main() {
 Change `.png` to `.svg` for vector output.
 
 ## Rendering performance
+
+This performance test uses an extremely long markdown file for stress testing, with a peak size of over 200 MB. Under normal low-speed usage, the size is only around 30 MB. The test results are for reference only.
 
 ![gmd rendering time, CPU and memory with and without extensions](docs/performance.en.svg)
 
