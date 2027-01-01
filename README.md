@@ -1,4 +1,4 @@
-# gmd · Markdown → PNG / SVG
+# gmd — Pure Go Markdown to Image Converter (PNG / SVG) | Markdown 转图片
 
 **简体中文** | [English](README.en.md)
 
